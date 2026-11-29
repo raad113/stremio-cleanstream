@@ -159,6 +159,7 @@ const ADMIN_PAGE = `<!DOCTYPE html>
     try {
       const data = await api('/decisions');
       decisionsCard.style.display = '';
+      data.decisions = data.decisions.filter(d => d.from !== d.to);
       decisionList.innerHTML = data.decisions.length
         ? data.decisions.slice(0, 60).map((d, i) => {
             const isCategory = String(d.to).startsWith('category:');
@@ -216,9 +217,9 @@ const ADMIN_PAGE = `<!DOCTYPE html>
           (s.comment ? ' · “' + esc(String(s.comment).slice(0, 60)) + '”' : '') +
           (s.refId ? ' · <span class="meta">fingerprint</span>' : '') + '</span>' +
           '<span><select data-cat>' + CATEGORIES.map(c => '<option' + (c === s.category ? ' selected' : '') + '>' + c + '</option>').join('') + '</select> ' +
-          '<button class="ok" data-act="approve">Confirm</button> ' +
-          '<button data-act="unconfirm">Unconfirm</button> ' +
-          '<button class="bad" data-act="reject">Reject</button>' +
+          (s.status !== 'approved' ? '<button class="ok" data-act="approve">Confirm</button> ' : '') +
+          (s.status !== 'pending' ? '<button data-act="unconfirm">Unconfirm</button> ' : '') +
+          (s.status !== 'rejected' ? '<button class="bad" data-act="reject">Reject</button>' : '') +
           (s.refId ? ' <button data-act="clearref" title="Use when the scene times do not match its fingerprint">Remove fingerprint</button>' : '') +
           '</span></div>').join('');
     } catch (e) {
@@ -239,8 +240,13 @@ const ADMIN_PAGE = `<!DOCTYPE html>
     const act = e.target.dataset && e.target.dataset.act;
     if (!act) return;
     const [imdbId, segmentId] = e.target.closest('[data-seg]').dataset.seg.split('|');
-    await segmentAction(imdbId, segmentId, { action: act });
-    showTitle(imdbId);
+    e.target.disabled = true;
+    const result = await segmentAction(imdbId, segmentId, { action: act });
+    await showTitle(imdbId);
+    const note = document.createElement('p');
+    note.className = 'meta';
+    note.textContent = (result && result.message) || 'Done';
+    titleView.prepend(note);
     loadDecisions();
   });
   titleView.addEventListener('change', async e => {

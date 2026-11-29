@@ -225,6 +225,7 @@ async function decideSegment(imdbId, segment, newStatus) {
 const DECISIONS_KEY = 'decisions';
 const DECISIONS_MAX = 300;
 async function logDecision(imdbId, segment, from, to, by) {
+  if (from === to) return; // nothing changed, nothing to log
   try {
     const title = (await db.getFilters(imdbId))?.title || null;
     const log = (await db.getImportState(DECISIONS_KEY)) || [];
@@ -874,6 +875,9 @@ router.post('/admin/segments/:imdbId/:segmentId', requireAdmin, express.json({ l
 
   const before = trust.statusOf(segment);
   const newStatus = action === 'approve' ? 'approved' : action === 'unconfirm' ? 'pending' : 'rejected';
+  if (before === newStatus && action !== 'block') {
+    return res.json({ message: `Already ${({ approved: 'confirmed', pending: 'unconfirmed', rejected: 'rejected' })[newStatus]}`, changed: false });
+  }
   await decideSegment(imdbId, segment, newStatus);
   await logDecision(imdbId, segment, before, newStatus, 'admin');
   // The admin's decision replaces the votes: old reports must not keep hiding a skip
