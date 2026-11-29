@@ -162,7 +162,7 @@ const ADMIN_PAGE = `<!DOCTYPE html>
       decisionList.innerHTML = data.decisions.length
         ? data.decisions.slice(0, 60).map((d, i) => {
             const isCategory = String(d.to).startsWith('category:');
-            const canUndo = d.category !== 'timing' && (d.from !== 'new' || d.to !== 'rejected');
+            const canUndo = d.category !== 'timing' && d.from !== 'fingerprint' && (d.from !== 'new' || d.to !== 'rejected');
             return '<div class="row" style="border-top:1px solid var(--line);padding:6px 0" data-i="' + i + '">' +
               '<span><strong>' + esc(d.title || d.imdbId) + '</strong> ' + fmt(d.startMs) + '–' + fmt(d.endMs) + ' · ' + esc(d.category) +
               '<br><span class="meta">' + esc(String(d.at).replace('T', ' ').slice(0, 16)) + ' · ' + esc(d.by) + ': ' +
@@ -213,11 +213,14 @@ const ADMIN_PAGE = `<!DOCTYPE html>
       titleView.innerHTML = '<p><strong>' + esc(data.title || imdbId) + '</strong> <span class="meta">' + data.segments.length + ' scenes</span></p>' + corrections +
         data.segments.map(s => '<div class="row" style="border-top:1px solid var(--line);padding:6px 0" data-seg="' + esc(imdbId) + '|' + esc(s.id) + '">' +
           '<span>' + fmt(s.startMs) + '–' + fmt(s.endMs) + ' · <strong>' + esc(stateText(s.status)) + '</strong>' +
-          (s.comment ? ' · “' + esc(String(s.comment).slice(0, 60)) + '”' : '') + '</span>' +
+          (s.comment ? ' · “' + esc(String(s.comment).slice(0, 60)) + '”' : '') +
+          (s.refId ? ' · <span class="meta">fingerprint</span>' : '') + '</span>' +
           '<span><select data-cat>' + CATEGORIES.map(c => '<option' + (c === s.category ? ' selected' : '') + '>' + c + '</option>').join('') + '</select> ' +
           '<button class="ok" data-act="approve">Confirm</button> ' +
           '<button data-act="unconfirm">Unconfirm</button> ' +
-          '<button class="bad" data-act="reject">Reject</button></span></div>').join('');
+          '<button class="bad" data-act="reject">Reject</button>' +
+          (s.refId ? ' <button data-act="clearref" title="Use when the scene times do not match its fingerprint">Remove fingerprint</button>' : '') +
+          '</span></div>').join('');
     } catch (e) {
       titleView.innerHTML = '<p class="meta">' + esc(e.message) + '</p>';
     }

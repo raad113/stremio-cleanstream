@@ -30,6 +30,7 @@ module.exports = {
   getStats: repository.getStats,
   setSegmentStatus: repository.setSegmentStatus,
   setSegmentCategory: repository.setSegmentCategory,
+  clearSegmentRef: repository.clearSegmentRef,
   setSegmentRef: repository.setSegmentRef,
   countEpisodeSegments: repository.countEpisodeSegments,
   resetVotes: repository.resetVotes,

@@ -166,12 +166,25 @@ function setSegmentCategory(imdbId, segmentId, category) {
 }
 
 /** Attach a timing fingerprint to a segment that has none yet. */
-function setSegmentRef(imdbId, segmentId, refId, durationMs) {
+function setSegmentRef(imdbId, segmentId, refId, durationMs, times) {
   const filterData = getFilters(imdbId);
   const segment = filterData && filterData.segments.find(s => s.id === segmentId);
   if (!segment || segment.refId) return false;
   segment.refId = refId;
   if (Number.isInteger(durationMs)) segment.durationMs = durationMs;
+  if (times) { segment.startMs = times.startMs; segment.endMs = times.endMs; }
+  saveFilters(imdbId, filterData);
+  return true;
+}
+
+/** Remove a segment's fingerprint (admin repair). */
+function clearSegmentRef(imdbId, segmentId) {
+  const filterData = getFilters(imdbId);
+  const segment = filterData && filterData.segments.find(s => s.id === segmentId);
+  if (!segment) return false;
+  delete segment.refId;
+  delete segment.durationMs;
+  filterData.updatedAt = new Date().toISOString();
   saveFilters(imdbId, filterData);
   return true;
 }
@@ -326,6 +339,7 @@ module.exports = {
   voteSegment,
   setSegmentStatus,
   setSegmentCategory,
+  clearSegmentRef,
   setSegmentRef,
   countEpisodeSegments,
   resetVotes,

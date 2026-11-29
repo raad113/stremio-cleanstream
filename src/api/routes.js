@@ -239,6 +239,21 @@ async function logDecision(imdbId, segment, from, to, by) {
   }
 }
 
+/**
+ * The times a confirming viewer saw a skip at on their copy (sent with their
+ * fingerprint). Accepted only when plausible: same length within 20 % (or
+ * 3 s) and at most 25 minutes from the stored times. Null otherwise.
+ */
+function placedTimes(input, segment) {
+  if (!input || typeof input !== 'object') return null;
+  const startMs = Number(input.startMs), endMs = Number(input.endMs);
+  if (!Number.isInteger(startMs) || !Number.isInteger(endMs) || startMs < 0 || endMs <= startMs) return null;
+  const len = segment.endMs - segment.startMs, placedLen = endMs - startMs;
+  if (Math.abs(placedLen - len) > Math.max(3000, len * 0.2)) return null;
+  if (Math.abs(startMs - segment.startMs) > 25 * 60 * 1000) return null;
+  return { startMs, endMs };
+}
+
 /** Public copy of a segment: never reveal who contributed it. */
 const publicSegment = ({ contributorHash, connectionHash, voters, ...seg }) => seg;
 
@@ -729,7 +744,7 @@ router.post('/vote/:imdbId/:segmentId', voteLimiter, express.json({ limit: '400k
         const timing = validateRef(req.body.ref);
         if (timing) {
           await db.saveTimingRef(timing.refId, timing.ref);
-          await db.setSegmentRef(imdbId, segmentId, timing.refId, timing.ref.durationMs);
+          await db.setSegmentRef(imdbId, segmentId, timing.refId, timing.ref.durationMs, placedTimes(req.body.placed, target));
         }
       }
       await cache.invalidateTitle?.(imdbId);
@@ -756,14 +771,14 @@ router.post('/vote/:imdbId/:segmentId', voteLimiter, express.json({ limit: '400k
         let agreed = null;
         for (const c of candidates) {
           const other = await db.getTimingRef(c.refId);
-          if (other && refsAgree(other, timing.ref)) { agreed = { refId: c.refId, ref: other }; break; }
+          if (other && refsAgree(other, timing.ref)) { agreed = { refId: c.refId, ref: other, placed: c.placed || placedTimes(req.body.placed, target) }; break; }
         }
         await db.saveTimingRef(timing.refId, timing.ref);
         if (agreed) {
-          await db.setSegmentRef(imdbId, segmentId, agreed.refId, agreed.ref.durationMs);
+          await db.setSegmentRef(imdbId, segmentId, agreed.refId, agreed.ref.durationMs, agreed.placed || null);
           await db.setImportState(key, []);
         } else {
-          candidates.unshift({ refId: timing.refId, device: visitorId });
+          candidates.unshift({ refId: timing.refId, device: visitorId, placed: placedTimes(req.body.placed, target) });
           await db.setImportState(key, candidates.slice(0, 10));
         }
       }
@@ -833,12 +848,20 @@ router.get('/admin/pending', requireAdmin, async (req, res) => {
 router.post('/admin/segments/:imdbId/:segmentId', requireAdmin, express.json({ limit: '1kb' }), async (req, res) => {
   const { imdbId, segmentId } = req.params;
   const { action, category } = req.body || {};
-  if (!['approve', 'unconfirm', 'reject', 'block', 'category'].includes(action)) {
-    return res.status(400).json({ error: 'action must be approve, unconfirm, reject, block or category' });
+  if (!['approve', 'unconfirm', 'reject', 'block', 'category', 'clearref'].includes(action)) {
+    return res.status(400).json({ error: 'action must be approve, unconfirm, reject, block, category or clearref' });
   }
   const filterData = await db.getFilters(imdbId);
   const segment = filterData && filterData.segments.find(s => s.id === segmentId);
   if (!segment) return res.status(404).json({ error: 'Segment not found' });
+
+  // Repair: a fingerprint that does not belong to the stored times
+  if (action === 'clearref') {
+    await db.clearSegmentRef(imdbId, segmentId);
+    await logDecision(imdbId, segment, 'fingerprint', 'no fingerprint', 'admin');
+    await cache.invalidateTitle?.(imdbId);
+    return res.json({ message: 'Fingerprint removed' });
+  }
 
   // Correct what kind of scene it is (e.g. marked as kissing but it is violence)
   if (action === 'category') {

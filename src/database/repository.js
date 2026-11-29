@@ -358,13 +358,33 @@ async function saveContributor(hash, data) {
 
 /** Progress of automatic imports (any JSON value), keyed by name. */
 /** Attach a timing fingerprint to a segment that has none yet. */
-async function setSegmentRef(imdbId, segmentId, refId, durationMs) {
-  if (!isPostgresAvailable()) return jsonDb.setSegmentRef(imdbId, segmentId, refId, durationMs);
+/**
+ * Attach a timing fingerprint to a segment that has none yet. [times] are the
+ * segment's start and end on that same copy (the times the confirming viewer
+ * saw it at), so fingerprint and times always belong together.
+ */
+async function setSegmentRef(imdbId, segmentId, refId, durationMs, times) {
+  if (!isPostgresAvailable()) return jsonDb.setSegmentRef(imdbId, segmentId, refId, durationMs, times);
   const prisma = getClient();
   const result = await prisma.segment.updateMany({
     where: { id: segmentId, title: { imdbId }, refId: null },
-    data: { refId, durationMs: Number.isInteger(durationMs) ? durationMs : null },
+    data: {
+      refId,
+      durationMs: Number.isInteger(durationMs) ? durationMs : null,
+      ...(times ? { startMs: times.startMs, endMs: times.endMs } : {}),
+    },
   });
+  return result.count > 0;
+}
+
+/** Remove a segment's fingerprint (admin repair), so it is lined up as one without. */
+async function clearSegmentRef(imdbId, segmentId) {
+  if (!isPostgresAvailable()) return jsonDb.clearSegmentRef(imdbId, segmentId);
+  const result = await getClient().segment.updateMany({
+    where: { id: segmentId, title: { imdbId } },
+    data: { refId: null, durationMs: null },
+  });
+  if (result.count > 0) await touchTitle(imdbId);
   return result.count > 0;
 }
 
@@ -621,6 +641,7 @@ async function bulkImportSegments(imdbId, segments, metadata = {}) {
 module.exports = {
   setSegmentStatus,
   setSegmentCategory,
+  clearSegmentRef,
   listPending,
   getContributor,
   saveContributor,
