@@ -889,6 +889,34 @@ router.post('/admin/segments/:imdbId/:segmentId', requireAdmin, express.json({ l
   res.json({ message: `Done: ${action}` });
 });
 
+/**
+ * POST /api/editor/titles/:imdbId  { action: "confirm" | "unconfirm" }   (editor key)
+ * A trusted editor confirms every unconfirmed skip of a title, or makes every
+ * confirmed one unconfirmed again (e.g. from a poster in the app). Rejected
+ * skips are not touched. Each change is logged, so it can be undone on /admin.
+ */
+router.post('/editor/titles/:imdbId', voteLimiter, express.json({ limit: '1kb' }), async (req, res) => {
+  const editor = await editorFor(req);
+  if (!editor) return res.status(403).json({ error: 'Only trusted editors can do this' });
+  const { imdbId } = req.params;
+  const action = req.body && req.body.action;
+  if (!['confirm', 'unconfirm'].includes(action)) return res.status(400).json({ error: 'action must be confirm or unconfirm' });
+  const filterData = await db.getFilters(imdbId);
+  if (!filterData) return res.status(404).json({ error: 'No skips for this title' });
+  const from = action === 'confirm' ? 'pending' : 'approved';
+  const to = action === 'confirm' ? 'approved' : 'pending';
+  let changed = 0;
+  for (const seg of filterData.segments) {
+    if (trust.statusOf(seg) !== from) continue;
+    await decideSegment(imdbId, seg, to);
+    await db.resetVotes(imdbId, seg.id);
+    await logDecision(imdbId, seg, from, to, `editor:${editor.name}`);
+    changed++;
+  }
+  await cache.invalidateTitle?.(imdbId);
+  res.json({ message: `${changed} skip(s) ${action === 'confirm' ? 'confirmed' : 'made unconfirmed'}`, changed });
+});
+
 /** GET /api/admin/decisions: recent decisions by editors and the admin, newest first. */
 router.get('/admin/decisions', requireAdmin, async (req, res) => {
   res.json({ decisions: (await db.getImportState(DECISIONS_KEY)) || [] });
