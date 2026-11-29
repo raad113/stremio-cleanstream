@@ -462,6 +462,32 @@ async function setImportState(key, value) {
 }
 
 /**
+ * Replace every skip of a title with [segments] (admin "Reset to source"):
+ * all skips, votes and fingerprint links of the title are removed first.
+ * Returns the number of skips added.
+ */
+async function resetTitleSegments(imdbId, segments) {
+  if (!isPostgresAvailable()) return jsonDb.resetTitleSegments(imdbId, segments);
+  const prisma = getClient();
+  const title = await prisma.title.findUnique({ where: { imdbId }, select: { id: true } });
+  if (title) {
+    const old = await prisma.segment.findMany({ where: { titleId: title.id }, select: { id: true } });
+    const ids = old.map(s => s.id);
+    await prisma.$transaction([
+      prisma.vote.deleteMany({ where: { segmentId: { in: ids } } }),
+      prisma.segment.deleteMany({ where: { titleId: title.id } }),
+    ]);
+  }
+  let added = 0;
+  for (const seg of segments) {
+    await addSegment(imdbId, seg);
+    added++;
+  }
+  await touchTitle(imdbId);
+  return added;
+}
+
+/**
  * Delete a segment
  */
 async function deleteSegment(segmentId) {
@@ -661,6 +687,7 @@ module.exports = {
   setSegmentCategory,
   clearSegmentRef,
   fixNudityCategories,
+  resetTitleSegments,
   listPending,
   getContributor,
   saveContributor,

@@ -943,6 +943,36 @@ router.get('/admin/titles/:imdbId', requireAdmin, async (req, res) => {
   });
 });
 
+/**
+ * POST /api/admin/titles/:imdbId/reset: put a title back to its original
+ * imported data (the bundled file from VideoSkip): every skip, vote, mark,
+ * fingerprint and timing correction of the title is removed, and the source
+ * skips are added again as unconfirmed.
+ */
+router.post('/admin/titles/:imdbId/reset', requireAdmin, async (req, res) => {
+  const { imdbId } = req.params;
+  const { loadSeedTitles } = require('../database/seedSource');
+  const { fixImportedCategory } = require('../utils/categoryRules');
+  const source = loadSeedTitles().find(t => t.imdbId === imdbId);
+  if (!source) return res.status(404).json({ error: 'No original data for this title' });
+  const segments = (source.segments || []).map(s => ({
+    startMs: s.startMs,
+    endMs: s.endMs,
+    category: fixImportedCategory(s.category, s.comment),
+    subcategory: fixImportedCategory(s.subcategory || s.category, s.comment),
+    severity: s.severity || 'high',
+    channel: s.channel || 'both',
+    comment: s.comment || null,
+    contributor: s.contributor || 'videoskip-import',
+    status: 'pending',
+  }));
+  const added = await db.resetTitleSegments(imdbId, segments);
+  await db.setImportState(`timing:${imdbId}`, []);
+  await logDecision(imdbId, { id: '-', startMs: 0, endMs: 0, category: 'timing' }, 'edited', `reset to source (${added} skips)`, 'admin');
+  await cache.invalidateTitle?.(imdbId);
+  res.json({ message: `Reset to the original data: ${added} unconfirmed skips`, added });
+});
+
 /** DELETE /api/admin/titles/:imdbId/corrections: remove a title's shared timing corrections. */
 router.delete('/admin/titles/:imdbId/corrections', requireAdmin, async (req, res) => {
   const { imdbId } = req.params;

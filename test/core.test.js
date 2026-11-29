@@ -321,3 +321,17 @@ test('imported nudity filed as sex is recognised, sexual or unclear scenes are n
   assert.strictEqual(fixImportedCategory('sex', 'male rear nudity'), 'nudity');
   assert.strictEqual(fixImportedCategory('violence', 'male rear nudity'), 'violence');
 });
+
+test('JSON storage: a title can be reset to new skips (Reset to source)', () => {
+  const id = 'tt0000777';
+  jsonDb.addSegment(id, { startMs: 1000, endMs: 4000, category: 'sex', severity: 'low', channel: 'both', comment: 'my mark', status: 'approved', refId: 'abcdabcdabcdabcd' });
+  const added = jsonDb.resetTitleSegments(id, [
+    { startMs: 2000, endMs: 3000, category: 'nudity', severity: 'medium', channel: 'both', comment: 'male rear nudity', status: 'pending' },
+  ]);
+  assert.strictEqual(added, 1);
+  const segs = jsonDb.getFilters(id).segments;
+  assert.strictEqual(segs.length, 1);
+  assert.strictEqual(segs[0].comment, 'male rear nudity');
+  assert.strictEqual(segs[0].status, 'pending');
+  assert.ok(!segs[0].refId);
+});

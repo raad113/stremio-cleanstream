@@ -211,7 +211,8 @@ const ADMIN_PAGE = `<!DOCTYPE html>
           '<button class="bad" data-clearcorr="' + esc(imdbId) + '">Remove all</button></div>' +
           '<p class="meta">' + data.corrections.map(c => fmtOff(c.offsetMs) + (c.editor ? ' (editor)' : '') + (c.updatedAt ? ' · ' + esc(String(c.updatedAt).slice(0, 10)) : '')).join('<br>') + '</p></div>'
         : '';
-      titleView.innerHTML = '<p><strong>' + esc(data.title || imdbId) + '</strong> <span class="meta">' + data.segments.length + ' scenes</span></p>' + corrections +
+      titleView.innerHTML = '<div class="row"><p><strong>' + esc(data.title || imdbId) + '</strong> <span class="meta">' + data.segments.length + ' scenes</span></p>' +
+        '<button class="bad" data-reset="' + esc(imdbId) + '" title="Remove every skip, mark, vote, fingerprint and timing correction of this film, and load its original imported skips again (unconfirmed)">Reset to source</button></div>' + corrections +
         data.segments.map(s => '<div class="row" style="border-top:1px solid var(--line);padding:6px 0" data-seg="' + esc(imdbId) + '|' + esc(s.id) + '">' +
           '<span>' + fmt(s.startMs) + '–' + fmt(s.endMs) + ' · <strong>' + esc(stateText(s.status)) + '</strong>' +
           (s.comment ? ' · “' + esc(String(s.comment).slice(0, 60)) + '”' : '') +
@@ -229,6 +230,19 @@ const ADMIN_PAGE = `<!DOCTYPE html>
   document.getElementById('findGo').addEventListener('click', () => showTitle(document.getElementById('findId').value));
   document.getElementById('reloadDecisions').addEventListener('click', loadDecisions);
   titleView.addEventListener('click', async e => {
+    const reset = e.target.dataset && e.target.dataset.reset;
+    if (reset) {
+      if (!confirm('Reset this film to its original imported skips? Every skip, mark (also yours and other editors), vote, fingerprint and timing correction of this film is removed, and the original skips come back as unconfirmed. This cannot be undone, except from a server backup.')) return;
+      const r = await fetch('/api/admin/titles/' + encodeURIComponent(reset) + '/reset', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } });
+      const result = await r.json().catch(() => ({}));
+      await showTitle(reset);
+      const note = document.createElement('p');
+      note.className = 'meta';
+      note.textContent = result.message || result.error || 'Done';
+      titleView.prepend(note);
+      loadDecisions();
+      return;
+    }
     const clear = e.target.dataset && e.target.dataset.clearcorr;
     if (clear) {
       if (!confirm('Remove all shared timing corrections for this film? Scenes without a fingerprint go back to their stored times (or are lined up by dialogue where possible).')) return;

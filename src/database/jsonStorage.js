@@ -153,6 +153,15 @@ function setSegmentStatus(imdbId, segmentId, status) {
   return true;
 }
 
+/** Replace every skip of a title (see repository.resetTitleSegments). */
+function resetTitleSegments(imdbId, segments) {
+  const filterData = getFilters(imdbId) || { imdbId, segments: [] };
+  filterData.segments = [];
+  saveFilters(imdbId, filterData);
+  for (const seg of segments) addSegment(imdbId, seg);
+  return segments.length;
+}
+
 /** One-time fix (see repository.fixNudityCategories). */
 function fixNudityCategories(looksLikeNudity) {
   let changed = 0;
@@ -359,6 +368,7 @@ module.exports = {
   setSegmentCategory,
   clearSegmentRef,
   fixNudityCategories,
+  resetTitleSegments,
   setSegmentRef,
   countEpisodeSegments,
   resetVotes,
