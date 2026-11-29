@@ -294,3 +294,22 @@ test('fingerprints agree only for the same timing', () => {
   assert.strictEqual(refsAgree({ cues }, jittered), true);
   assert.strictEqual(refsAgree({ cues }, shifted), false);
 });
+
+test('release tags follow the viewer region and ignore festival premieres', () => {
+  const { movieUpcomingFromReleases } = require('../src/utils/digitalRelease');
+  const now = new Date('2026-11-29T12:00:00Z');
+  const rel = (iso, list) => ({ iso_3166_1: iso, release_dates: list.map(([type, date]) => ({ type, release_date: date })) });
+  // Festival premiere in France and a release in Germany already, US cinemas next month
+  const notOutHere = [rel('FR', [[1, '2026-09-01']]), rel('DE', [[3, '2026-11-01']]), rel('US', [[3, '2026-12-19']])];
+  assert.deepStrictEqual(movieUpcomingFromReleases(notOutHere, now, 'US'), { kind: 'release', date: '2026-12-19' });
+  // In US cinemas, digital only abroad so far: still "in cinemas" here
+  const inCinemas = [rel('US', [[3, '2026-11-10']]), rel('GB', [[4, '2026-11-20']])];
+  assert.deepStrictEqual(movieUpcomingFromReleases(inCinemas, now, 'US'), { kind: 'cinema', date: null });
+  // US digital date ahead
+  const digitalSoon = [rel('US', [[3, '2026-10-01'], [4, '2026-12-05']])];
+  assert.deepStrictEqual(movieUpcomingFromReleases(digitalSoon, now, 'US'), { kind: 'digital', date: '2026-12-05' });
+  // Only a festival premiere so far, no other dates: not out, date unknown
+  assert.strictEqual(movieUpcomingFromReleases([rel('CA', [[1, '2026-09-10']])], now, 'US'), null);
+  // Out on digital in the US: nothing to show
+  assert.strictEqual(movieUpcomingFromReleases([rel('US', [[3, '2026-06-01'], [4, '2026-08-01']])], now, 'US'), null);
+});

@@ -26,6 +26,8 @@ function cached(key, compute) {
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
   const value = compute().catch(() => null);
   cache.set(key, { at: Date.now(), value });
+  // A failed or empty lookup is retried after an hour instead of twelve
+  value.then(v => { if (v == null) { const e = cache.get(key); if (e && e.value === value) e.at = Date.now() - CACHE_MS + 60 * 60 * 1000; } });
   if (cache.size > 5000) cache.delete(cache.keys().next().value);
   return value;
 }
@@ -72,28 +74,26 @@ function digitalStatusFromReleases(results, now = new Date(), region = REGION) {
   const all = [];
   for (const country of results || []) {
     for (const r of country.release_dates || []) {
-      all.push({ region: country.iso_3166_1, type: r.type, date: new Date(r.release_date) });
+      const date = new Date(r.release_date);
+      if (!isNaN(date)) all.push({ region: country.iso_3166_1, type: r.type, date });
     }
   }
   if (all.length === 0) return { status: 'unknown', date: null };
-
   const day = d => d.toISOString().slice(0, 10);
-  const digital = all.filter(r => r.type === 4 && !isNaN(r.date));
-  const local = digital.filter(r => r.region === region);
-  const pool = local.length ? local : digital;
-
-  const past = pool.filter(r => r.date <= now).sort((a, b) => a.date - b.date);
+  // The viewer's region decides when it has dates there; other countries only
+  // when it has none (a film can be digital abroad while still in cinemas here)
+  const regional = all.filter(r => r.region === region);
+  const base = regional.length ? regional : all;
+  const digital = base.filter(r => r.type === 4);
+  const past = digital.filter(r => r.date <= now).sort((a, b) => a.date - b.date);
   if (past.length) return { status: 'digital', date: day(past[0].date) };
-
-  const future = pool.filter(r => r.date > now).sort((a, b) => a.date - b.date);
+  const future = digital.filter(r => r.date > now).sort((a, b) => a.date - b.date);
   if (future.length) return { status: 'upcoming', date: day(future[0].date) };
-
-  // No digital date at all: judge by the earliest cinema or physical release
-  const releases = all.filter(r => !isNaN(r.date) && r.date <= now).sort((a, b) => a.date - b.date);
+  // No digital date: judge by the cinema and physical releases (festival premieres do not count)
+  const releases = base.filter(r => r.type !== 1 && r.date <= now).sort((a, b) => a.date - b.date);
   if (releases.length === 0) return { status: 'unknown', date: null };
-  const firstRelease = releases[0].date;
-  if (all.some(r => r.type === 5 && r.date <= now)) return { status: 'digital', date: null };
-  if (now - firstRelease > ASSUME_DIGITAL_AFTER_DAYS * DAY_MS) return { status: 'digital', date: null };
+  if (base.some(r => r.type === 5 && r.date <= now)) return { status: 'digital', date: null };
+  if (now - releases[0].date > ASSUME_DIGITAL_AFTER_DAYS * DAY_MS) return { status: 'digital', date: null };
   return { status: 'cinema', date: null };
 }
 
@@ -158,10 +158,14 @@ function movieUpcomingFromReleases(results, now = new Date(), region = REGION) {
   }
   if (all.length === 0) return null;
   const day = d => d.toISOString().slice(0, 10);
-  const earliestFirst = list => [...list].sort((a, b) => a.date - b.date);
-
-  if (!all.some(r => r.date <= now)) {
-    return { kind: 'release', date: day(earliestFirst(all)[0].date) };
+  // Out means a public release in the viewer's region (cinema, digital, physical or TV);
+  // festival premieres and releases abroad do not count when the region has its own dates
+  const publicReleases = list => list.filter(r => r.type !== 1);
+  const regional = publicReleases(all.filter(r => r.region === region));
+  const base = regional.length ? regional : (publicReleases(all).length ? publicReleases(all) : all);
+  if (!base.some(r => r.date <= now)) {
+    const next = base.filter(r => r.date > now).sort((a, b) => a.date - b.date)[0];
+    return next ? { kind: 'release', date: day(next.date) } : null;
   }
   const status = digitalStatusFromReleases(results, now, region);
   if (status.status === 'upcoming' && status.date) return { kind: 'digital', date: status.date };
