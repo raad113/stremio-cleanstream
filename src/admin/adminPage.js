@@ -162,7 +162,7 @@ const ADMIN_PAGE = `<!DOCTYPE html>
       decisionList.innerHTML = data.decisions.length
         ? data.decisions.slice(0, 60).map((d, i) => {
             const isCategory = String(d.to).startsWith('category:');
-            const canUndo = d.from !== 'new' || d.to !== 'rejected';
+            const canUndo = d.category !== 'timing' && (d.from !== 'new' || d.to !== 'rejected');
             return '<div class="row" style="border-top:1px solid var(--line);padding:6px 0" data-i="' + i + '">' +
               '<span><strong>' + esc(d.title || d.imdbId) + '</strong> ' + fmt(d.startMs) + '–' + fmt(d.endMs) + ' · ' + esc(d.category) +
               '<br><span class="meta">' + esc(String(d.at).replace('T', ' ').slice(0, 16)) + ' · ' + esc(d.by) + ': ' +
@@ -202,7 +202,15 @@ const ADMIN_PAGE = `<!DOCTYPE html>
     try {
       const data = await api('/titles/' + encodeURIComponent(imdbId));
       if (data.error) { titleView.innerHTML = '<p class="meta">' + esc(data.error) + '</p>'; return; }
-      titleView.innerHTML = '<p><strong>' + esc(data.title || imdbId) + '</strong> <span class="meta">' + data.segments.length + ' scenes</span></p>' +
+      const fmtOff = ms => (ms > 0 ? '+' : '') + (ms / 1000).toFixed(1) + ' s';
+      const inUse = data.correctionsInUse || [];
+      const corrections = (data.corrections || []).length
+        ? '<div class="card"><div class="row"><span><strong>Timing corrections</strong> <span class="meta">move scenes without a fingerprint on matching copies' +
+          (inUse.length ? ' · in use: ' + inUse.map(c => fmtOff(c.offsetMs)).join(', ') : ' · none in use yet (waiting for a second viewer)') + '</span></span>' +
+          '<button class="bad" data-clearcorr="' + esc(imdbId) + '">Remove all</button></div>' +
+          '<p class="meta">' + data.corrections.map(c => fmtOff(c.offsetMs) + (c.editor ? ' (editor)' : '') + (c.updatedAt ? ' · ' + esc(String(c.updatedAt).slice(0, 10)) : '')).join('<br>') + '</p></div>'
+        : '';
+      titleView.innerHTML = '<p><strong>' + esc(data.title || imdbId) + '</strong> <span class="meta">' + data.segments.length + ' scenes</span></p>' + corrections +
         data.segments.map(s => '<div class="row" style="border-top:1px solid var(--line);padding:6px 0" data-seg="' + esc(imdbId) + '|' + esc(s.id) + '">' +
           '<span>' + fmt(s.startMs) + '–' + fmt(s.endMs) + ' · <strong>' + esc(stateText(s.status)) + '</strong>' +
           (s.comment ? ' · “' + esc(String(s.comment).slice(0, 60)) + '”' : '') + '</span>' +
@@ -217,6 +225,14 @@ const ADMIN_PAGE = `<!DOCTYPE html>
   document.getElementById('findGo').addEventListener('click', () => showTitle(document.getElementById('findId').value));
   document.getElementById('reloadDecisions').addEventListener('click', loadDecisions);
   titleView.addEventListener('click', async e => {
+    const clear = e.target.dataset && e.target.dataset.clearcorr;
+    if (clear) {
+      if (!confirm('Remove all shared timing corrections for this film? Scenes without a fingerprint go back to their stored times (or are lined up by dialogue where possible).')) return;
+      await fetch('/api/admin/titles/' + encodeURIComponent(clear) + '/corrections', { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + token } });
+      showTitle(clear);
+      loadDecisions();
+      return;
+    }
     const act = e.target.dataset && e.target.dataset.act;
     if (!act) return;
     const [imdbId, segmentId] = e.target.closest('[data-seg]').dataset.seg.split('|');

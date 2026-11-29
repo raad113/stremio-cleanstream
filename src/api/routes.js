@@ -875,13 +875,26 @@ router.get('/admin/decisions', requireAdmin, async (req, res) => {
 router.get('/admin/titles/:imdbId', requireAdmin, async (req, res) => {
   const filterData = await db.getFilters(req.params.imdbId);
   if (!filterData) return res.status(404).json({ error: 'No skips for this title' });
+  const timing = (await db.getImportState(`timing:${req.params.imdbId}`)) || [];
   res.json({
     imdbId: req.params.imdbId,
     title: filterData.title || null,
+    // Timing corrections for skips without a fingerprint: all entries, and those in use
+    corrections: timing.map(c => ({ refId: c.refId, offsetMs: c.offsetMs, editor: !!c.editor, updatedAt: c.updatedAt || null })),
+    correctionsInUse: agreedCorrections(timing),
     segments: filterData.segments
       .map(seg => ({ ...publicSegment(seg), status: trust.statusOf(seg) }))
       .sort((a, b) => a.startMs - b.startMs),
   });
+});
+
+/** DELETE /api/admin/titles/:imdbId/corrections: remove a title's shared timing corrections. */
+router.delete('/admin/titles/:imdbId/corrections', requireAdmin, async (req, res) => {
+  const { imdbId } = req.params;
+  await db.setImportState(`timing:${imdbId}`, []);
+  await logDecision(imdbId, { id: '-', startMs: 0, endMs: 0, category: 'timing' }, 'corrections', 'removed', 'admin');
+  await cache.invalidateTitle?.(imdbId);
+  res.json({ message: 'Timing corrections removed' });
 });
 
 /* ------------------------------------------------------------------ */
