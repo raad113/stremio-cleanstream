@@ -153,6 +153,24 @@ function setSegmentStatus(imdbId, segmentId, status) {
   return true;
 }
 
+/** One-time fix (see repository.fixNudityCategories). */
+function fixNudityCategories(looksLikeNudity) {
+  let changed = 0;
+  for (const t of loadIndex().values()) {
+    let touched = false;
+    for (const s of t.segments || []) {
+      if (s.category === 'sex' && looksLikeNudity(s.comment)) {
+        s.category = 'nudity';
+        s.subcategory = 'nudity';
+        touched = true;
+        changed++;
+      }
+    }
+    if (touched) saveFilters(t.imdbId, t);
+  }
+  return changed;
+}
+
 /** Change a segment's category (and subcategory). */
 function setSegmentCategory(imdbId, segmentId, category) {
   const filterData = getFilters(imdbId);
@@ -340,6 +358,7 @@ module.exports = {
   setSegmentStatus,
   setSegmentCategory,
   clearSegmentRef,
+  fixNudityCategories,
   setSegmentRef,
   countEpisodeSegments,
   resetVotes,

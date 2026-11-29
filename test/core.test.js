@@ -313,3 +313,11 @@ test('release tags follow the viewer region and ignore festival premieres', () =
   // Out on digital in the US: nothing to show
   assert.strictEqual(movieUpcomingFromReleases([rel('US', [[3, '2026-06-01'], [4, '2026-08-01']])], now, 'US'), null);
 });
+
+test('imported nudity filed as sex is recognised, sexual or unclear scenes are not', () => {
+  const { looksLikeNudity, fixImportedCategory } = require('../src/utils/categoryRules');
+  for (const c of ['male rear nudity', 'topless females', 'frontal male nudity', 'glimpse of breast']) assert.ok(looksLikeNudity(c), c);
+  for (const c of ['Sex scene between a man and woman with nudity.', 'implied nudity', 'A boy makes a comment about nude beaches', '"butt"', 'he presses her breast', 'no clear nudity']) assert.ok(!looksLikeNudity(c), c);
+  assert.strictEqual(fixImportedCategory('sex', 'male rear nudity'), 'nudity');
+  assert.strictEqual(fixImportedCategory('violence', 'male rear nudity'), 'violence');
+});

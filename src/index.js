@@ -497,6 +497,17 @@ async function startServer() {
     console.warn('ℹ️  No TMDB_API_KEY set: posters fall back to Stremio images, and digital release tags and Discover rows are off');
   }
 
+  // One-time data fix: imported nudity filed as "sex" becomes "nudity"
+  try {
+    if (!(await db.getImportState('fix.nudityCategory.v1'))) {
+      const changed = await db.fixNudityCategories();
+      await db.setImportState('fix.nudityCategory.v1', { at: new Date().toISOString(), changed });
+      console.log(`[Fix] ${changed} imported scene(s) moved from "sex" to "nudity"`);
+    }
+  } catch (err) {
+    console.warn('[Fix] Nudity category fix failed (will retry on next start):', err.message);
+  }
+
   // Daily VideoSkip / weekly public CleanStream imports (as unconfirmed skips)
   require('./community/dailyImport').startDailyImport();
 

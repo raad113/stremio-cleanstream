@@ -317,6 +317,24 @@ async function setSegmentCategory(imdbId, segmentId, category) {
   return result.count > 0;
 }
 
+/**
+ * One-time fix: imported scenes filed as "sex" whose description says they are
+ * nudity become "nudity" (see utils/categoryRules). Returns how many changed.
+ */
+async function fixNudityCategories() {
+  const { looksLikeNudity } = require('../utils/categoryRules');
+  if (!isPostgresAvailable()) return jsonDb.fixNudityCategories(looksLikeNudity);
+  const prisma = getClient();
+  const rows = await prisma.segment.findMany({
+    where: { category: 'sex', comment: { not: null } },
+    select: { id: true, comment: true },
+  });
+  const ids = rows.filter(r => looksLikeNudity(r.comment)).map(r => r.id);
+  if (ids.length === 0) return 0;
+  const result = await prisma.segment.updateMany({ where: { id: { in: ids } }, data: { category: 'nudity', subcategory: 'nudity' } });
+  return result.count;
+}
+
 /** Pending segments across all titles, newest first (for the admin page). */
 async function listPending({ limit = 100 } = {}) {
   if (!isPostgresAvailable()) return jsonDb.listPending({ limit });
@@ -642,6 +660,7 @@ module.exports = {
   setSegmentStatus,
   setSegmentCategory,
   clearSegmentRef,
+  fixNudityCategories,
   listPending,
   getContributor,
   saveContributor,

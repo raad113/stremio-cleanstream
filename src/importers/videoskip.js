@@ -28,6 +28,7 @@ const MAX_SEGMENT_MS = 15 * 60 * 1000;
 const LISTS = ['recent-uploaded-movie-skips', 'recent-uploaded-episode-skips'];
 const MAX_LIST_PAGES = 60;
 
+const { fixImportedCategory } = require('../utils/categoryRules');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // VideoSkip's category words -> CleanStream categories
@@ -66,7 +67,9 @@ function parseSkp(text) {
     const label = lines[i + 1].trim().replace(/\)?\s*\d+:\d{2}:\d{2}(?:[.,]\d+)?\s*$/, m => (m.startsWith(')') ? ')' : ''));
     const m = label.match(/^([a-z]+)(?:\s+([a-z]+))?\s+([1-3])\b\s*(?:\((.*)\))?/i);
     if (!m) continue;
-    const category = CATEGORY[m[1].toLowerCase()];
+    const comment = m[4] ? m[4].trim().slice(0, 200) : null;
+    // VideoSkip often files nudity under "sex" (see categoryRules)
+    const category = fixImportedCategory(CATEGORY[m[1].toLowerCase()], comment);
     if (!category) continue;
     if (endMs <= startMs || endMs - startMs > MAX_SEGMENT_MS) continue;
     const channelWord = (m[2] || '').toLowerCase();
@@ -77,7 +80,7 @@ function parseSkp(text) {
       subcategory: category,
       severity: SEVERITY[m[3]],
       channel: AUDIO_WORDS.has(channelWord) || category === 'language' ? 'audio' : 'both',
-      comment: m[4] ? m[4].trim().slice(0, 200) : null,
+      comment,
     });
   }
   return segments;
