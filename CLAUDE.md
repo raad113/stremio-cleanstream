@@ -1,0 +1,89 @@
+# CleanStream (skip server for Nuvio Clean)
+
+The server behind the Nuvio Clean Android TV app (repository
+`raad113/nuviotv-clean`, see its CLAUDE.md for the app side). It stores which
+scenes of each film to skip or mute, the viewers' votes and marks, timing
+fingerprints, shared timing corrections, editor hints and crash/sync reports.
+It also serves a Stremio add-on and the Nuvio Clean collection rows. The owner
+works from a TV remote and a phone (Termux): explain things step by step.
+
+## Working rules
+
+- **Never** put the admin token, editor keys, `.env` values, the server's IP or
+  passwords in chat, commits or docs. They live only in the server's `.env`.
+  Don't commit `.env` or backups.
+- Give times in Pacific time.
+- Tests: `npm test` (Node's test runner, `test/*.test.js`). Run them before
+  pushing. The admin page script lives in a template literal: after editing
+  `src/admin/adminPage.js`, check it parses
+  (`node -e "const {ADMIN_PAGE}=require('./src/admin/adminPage.js');new Function(ADMIN_PAGE.match(/<script>([\s\S]*)<\/script>/)[1])"`).
+  Avoid `\n` and `\'` inside it.
+- Branch `ccr-ec2cc868-lz49fa` is what the server runs.
+
+## Deploying an update
+
+On the server (log in with `ssh` first; the prompt must show `root@...`, not
+Termux's `~ $`):
+
+```
+cd /opt/cleanstream && git pull && cd deploy && docker compose up -d --build
+```
+
+The build output should show `COPY . .` running (not CACHED) and the
+`cleanstream-cleanstream-1` container "Recreated". Containers:
+`cleanstream-cleanstream-1`, `cleanstream-postgres-1`, `cleanstream-redis-1`.
+Logs: `cd /opt/cleanstream/deploy && docker compose logs cleanstream --tail 100`.
+
+Automatic upkeep: `deploy/auto-maintain.sh` is installed as
+`/usr/local/sbin/cleanstream-maintain` (cron, Sunday 04:17): database backup to
+`/root/cleanstream-backups` (keeps 8), apt upgrade, container refresh for the
+folders in `/etc/cleanstream-maintain.conf`, prune, reboot if needed.
+
+## Code map
+
+- `src/index.js`: Express app, startup jobs (one-time fixes recorded in
+  ImportState, e.g. `fix.nudityCategory.v1`).
+- `src/api/routes.js`: the API. Main parts:
+  - `GET /api/skips/:imdbId?pending=1`: skips, unconfirmed scenes, timing
+    corrections and dialogue anchors for the app.
+  - `POST /api/contribute/:imdbId`, `POST /api/vote/:imdbId/:segmentId`
+    (with `ref` fingerprint and `placed` times), `POST /api/timing/:imdbId`.
+  - `POST /api/hints/:imdbId`: editor hints from hearing-impaired subtitles.
+  - `POST /api/reports`: crash/error/sync reports (sync reports have their own
+    allowance; limits are counted per TV via `X-CleanStream-Device`).
+  - `/api/editor/...` (editor key in `X-CleanStream-Editor`) and
+    `/api/admin/...` (`Authorization: Bearer <ADMIN_TOKEN>`): decisions log
+    with undo, title view, reset to source, corrections, hints, reports,
+    editors.
+- `src/admin/adminPage.js`: the admin page (`/admin`): unconfirmed skips,
+  editors, Recent decisions (Undo), Possible scenes to check (hints), Find a
+  film (confirm/unconfirm/reject, category, remove fingerprint, timing
+  corrections, hints, Reset to source), crash reports.
+- `src/database/repository.js` (Postgres via Prisma), `jsonStorage.js` (file
+  fallback), `index.js` (chooses). Key/value data (decisions log, reports,
+  hints, timing corrections) is in the ImportState table.
+- `src/community/trust.js`: trust rules for marks and votes.
+- `src/importers/videoskip.js`, `src/database/seedSource.js`: imported
+  VideoSkip data. `src/utils/categoryRules.js` fixes nudity filed as "sex".
+- `src/utils/digitalRelease.js`: release tags on posters, region-first
+  (`DIGITAL_RELEASE_REGION`, default US), festival premieres ignored.
+- `prisma/migrations`: `0006_all_unconfirmed` reset every scene to unconfirmed
+  (default status `pending`).
+
+## Trust model (agreed with the owner)
+
+- All imported scenes start unconfirmed. Children's profiles in the app skip
+  unconfirmed scenes too; adults see a card.
+- Two independent viewers agreeing confirm a scene. An editor's decision
+  applies straight away, and every decision is logged and can be undone.
+- Confirming a scene saves the confirming copy's fingerprint with the times it
+  played at (`placed`), so other copies can align to it.
+- Timing corrections for scenes without a fingerprint are shared once two
+  connections agree (an editor counts at once).
+- Editor hints never skip anything: an editor turns them into confirmed scenes
+  (Kissing = category `sex`, severity `low`) or dismisses them.
+
+## Plans for later
+
+Phone, Windows, LG and Samsung apps (see the app's CLAUDE.md) will use this
+same server and API.
