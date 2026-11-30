@@ -139,15 +139,20 @@ function agreedCorrections(entries) {
   return out;
 }
 
+const defaultLimitKey = (req) => (req.get('x-cleanstream-device') || '').slice(0, 64) || req.ip;
+
 /**
- * Very small in-memory rate limiter (per IP, per action).
+ * Very small in-memory rate limiter (per TV or address, per action).
  */
-function rateLimit({ windowMs, max }) {
+function rateLimit({ windowMs, max, keyGenerator }) {
   const hits = new Map();
   setInterval(() => hits.clear(), windowMs).unref();
   return (req, res, next) => {
-    const count = (hits.get(req.ip) || 0) + 1;
-    hits.set(req.ip, count);
+    // Counted per TV (its app id) where the app sends one, else per address: behind a
+    // proxy without TRUST_PROXY every viewer has the proxy's address and would share one count
+    const key = (keyGenerator || defaultLimitKey)(req);
+    const count = (hits.get(key) || 0) + 1;
+    hits.set(key, count);
     if (count > max) {
       return res.status(429).json({ error: 'Too many requests, please try again later' });
     }
@@ -989,7 +994,12 @@ router.delete('/admin/titles/:imdbId/corrections', requireAdmin, async (req, res
 const REPORTS_KEY = 'crashReports';
 const MAX_REPORTS = 100;
 const MAX_REPORT_CHARS = 20000;
-const reportLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 20 });
+// Per TV (its app id) where given. Sync reports, sent by a person from the timing
+// panel, have their own allowance so automatic error reports can never use it up.
+const errorReportLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 20, keyGenerator: defaultLimitKey });
+const syncReportLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 30, keyGenerator: defaultLimitKey });
+const reportLimiter = (req, res, next) =>
+  ((req.body && req.body.kind) === 'sync' ? syncReportLimiter : errorReportLimiter)(req, res, next);
 
 /**
  * POST /api/reports  { kind: "crash" | "error", text }
@@ -997,7 +1007,7 @@ const reportLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 20 });
  * app removes web addresses first; the server also blanks any that remain.
  * Only the newest MAX_REPORTS are kept.
  */
-router.post('/reports', reportLimiter, express.json({ limit: '64kb' }), async (req, res) => {
+router.post('/reports', express.json({ limit: '64kb' }), reportLimiter, async (req, res) => {
   const kind = ['crash', 'sync'].includes(req.body && req.body.kind) ? req.body.kind : 'error';
   const text = typeof (req.body && req.body.text) === 'string'
     ? req.body.text.slice(0, MAX_REPORT_CHARS).replace(/https?:\/\/[^\s"')]+/g, '[address removed]')
