@@ -933,7 +933,8 @@ router.get('/admin/decisions', requireAdmin, async (req, res) => {
 
 /** GET /api/admin/titles/:imdbId: every skip of a title, whatever its status. */
 router.get('/admin/titles/:imdbId', requireAdmin, async (req, res) => {
-  const filterData = await db.getFilters(req.params.imdbId);
+  const hintCopies = (await db.getImportState(`hints:${req.params.imdbId}`)) || [];
+  const filterData = (await db.getFilters(req.params.imdbId)) || (hintCopies.length ? { title: null, segments: [] } : null);
   if (!filterData) return res.status(404).json({ error: 'No skips for this title' });
   const timing = (await db.getImportState(`timing:${req.params.imdbId}`)) || [];
   res.json({
@@ -942,6 +943,8 @@ router.get('/admin/titles/:imdbId', requireAdmin, async (req, res) => {
     // Timing corrections for skips without a fingerprint: all entries, and those in use
     corrections: timing.map(c => ({ refId: c.refId, offsetMs: c.offsetMs, editor: !!c.editor, updatedAt: c.updatedAt || null })),
     correctionsInUse: agreedCorrections(timing),
+    // Possible scenes found in hearing-impaired subtitles, per copy, to check
+    hints: hintCopies.flatMap(c => c.hints.map(h => ({ ...h, refId: c.refId }))).sort((a, b) => a.startMs - b.startMs),
     segments: filterData.segments
       .map(seg => ({ ...publicSegment(seg), status: trust.statusOf(seg) }))
       .sort((a, b) => a.startMs - b.startMs),
@@ -985,6 +988,111 @@ router.delete('/admin/titles/:imdbId/corrections', requireAdmin, async (req, res
   await logDecision(imdbId, { id: '-', startMs: 0, endMs: 0, category: 'timing' }, 'corrections', 'removed', 'admin');
   await cache.invalidateTitle?.(imdbId);
   res.json({ message: 'Timing corrections removed' });
+});
+
+/* ------------------------------------------------------------------ */
+/* Editor hints: possible scenes found in hearing-impaired subtitles    */
+/* ------------------------------------------------------------------ */
+
+const HINTS_MAX_COPIES = 3;
+const HINTS_MAX_PER_COPY = 60;
+const HINT_KINDS = ['kissing', 'sex', 'other'];
+const hintsKey = imdbId => `hints:${imdbId}`;
+const HINTS_INDEX_KEY = 'hints.index';
+
+/**
+ * POST /api/hints/:imdbId  { hints: [{ startMs, endMs, kind, notes }], ref }
+ * An app found sound notes such as [kissing] or [moaning] in a hearing-impaired
+ * subtitle and placed them on its copy (identified by ref). Nothing is skipped
+ * because of them: they are listed on the admin page for an editor to check.
+ * One list per copy; a newer list for the same copy replaces the older one.
+ */
+router.post('/hints/:imdbId', contributeLimiter, express.json({ limit: '400kb' }), async (req, res) => {
+  const { imdbId } = req.params;
+  if (!/^tt\d{5,10}(:\d{1,4}:\d{1,5})?$/.test(imdbId)) return res.status(400).json({ error: 'Bad id' });
+  const timing = validateRef(req.body && req.body.ref);
+  const list = Array.isArray(req.body && req.body.hints) ? req.body.hints : null;
+  if (!timing || !list) return res.status(400).json({ error: 'Hints and the copy\'s timing are needed' });
+  const hints = [];
+  for (const h of list.slice(0, HINTS_MAX_PER_COPY)) {
+    const startMs = Number(h && h.startMs);
+    const endMs = Number(h && h.endMs);
+    if (!Number.isInteger(startMs) || !Number.isInteger(endMs) || startMs < 0 || endMs <= startMs || endMs - startMs > 10 * 60 * 1000 || endMs > MAX_POSITION_MS) continue;
+    const kind = HINT_KINDS.includes(h.kind) ? h.kind : 'other';
+    const notes = (Array.isArray(h.notes) ? h.notes : []).slice(0, 8).map(n => String(n).slice(0, 60).replace(/[<>]/g, ''));
+    hints.push({ startMs, endMs, kind, notes });
+  }
+  if (hints.length === 0) return res.status(400).json({ error: 'No usable hints' });
+  try {
+    await db.saveTimingRef(timing.refId, timing.ref);
+    const stored = ((await db.getImportState(hintsKey(imdbId))) || []).filter(c => c.refId !== timing.refId);
+    stored.unshift({ refId: timing.refId, hints, updatedAt: new Date().toISOString() });
+    await db.setImportState(hintsKey(imdbId), stored.slice(0, HINTS_MAX_COPIES));
+    const index = ((await db.getImportState(HINTS_INDEX_KEY)) || []).filter(e => e.imdbId !== imdbId);
+    const title = (await db.getFilters(imdbId))?.title || null;
+    index.unshift({ imdbId, title, count: hints.length, updatedAt: new Date().toISOString() });
+    await db.setImportState(HINTS_INDEX_KEY, index.slice(0, 200));
+    res.status(201).json({ message: 'Thank you', count: hints.length });
+  } catch (err) {
+    console.error('[API] Saving hints failed:', err.message);
+    res.status(500).json({ error: 'Failed to save hints' });
+  }
+});
+
+/** GET /api/admin/hints: films with possible scenes to check, newest first. */
+router.get('/admin/hints', requireAdmin, async (req, res) => {
+  const index = (await db.getImportState(HINTS_INDEX_KEY)) || [];
+  res.json({ titles: index.filter(e => e.count > 0) });
+});
+
+/** Remove one hint (it was turned into a scene, or dismissed). */
+async function removeHint(imdbId, refId, startMs) {
+  const stored = (await db.getImportState(hintsKey(imdbId))) || [];
+  const copy = stored.find(c => c.refId === refId);
+  const hint = copy && copy.hints.find(h => h.startMs === startMs);
+  if (!hint) return null;
+  copy.hints = copy.hints.filter(h => h !== hint);
+  await db.setImportState(hintsKey(imdbId), stored.filter(c => c.hints.length > 0));
+  const left = stored.reduce((n, c) => n + c.hints.length, 0);
+  const index = (await db.getImportState(HINTS_INDEX_KEY)) || [];
+  await db.setImportState(HINTS_INDEX_KEY, index.map(e => e.imdbId === imdbId ? { ...e, count: left } : e).filter(e => e.count > 0));
+  return hint;
+}
+
+/**
+ * POST /api/admin/titles/:imdbId/hints  { refId, startMs, action: "accept" | "dismiss", category, endMs? }
+ * "accept" turns the hint into a confirmed scene on the copy it was found on (with
+ * that copy's fingerprint, so every copy gets it at the right time); "dismiss" drops it.
+ */
+router.post('/admin/titles/:imdbId/hints', requireAdmin, express.json({ limit: '2kb' }), async (req, res) => {
+  const { imdbId } = req.params;
+  const { refId, action } = req.body || {};
+  const startMs = Number(req.body && req.body.startMs);
+  if (typeof refId !== 'string' || !Number.isInteger(startMs)) return res.status(400).json({ error: 'Bad hint' });
+  const hint = await removeHint(imdbId, refId, startMs);
+  if (!hint) return res.status(404).json({ error: 'This hint is gone (already handled?)' });
+  if (action !== 'accept') return res.json({ message: 'Dismissed' });
+  const category = VALID_CATEGORIES.includes(req.body.category) ? req.body.category : 'sex';
+  const kissing = req.body.kissing === true;
+  const endMs = Number.isInteger(Number(req.body.endMs)) && Number(req.body.endMs) > hint.startMs ? Number(req.body.endMs) : hint.endMs;
+  const ref = await db.getTimingRef(refId);
+  const segment = {
+    startMs: hint.startMs,
+    endMs,
+    category,
+    subcategory: category,
+    severity: kissing ? 'low' : 'high',
+    channel: 'both',
+    comment: (kissing ? 'Kissing' : category === 'sex' ? 'Sex scene' : category) + ' (from hearing-impaired subtitles: ' + hint.notes.join(', ').slice(0, 80) + ')',
+    contributor: 'admin:hint',
+    status: 'approved',
+    refId: ref ? refId : null,
+    durationMs: ref && ref.durationMs ? ref.durationMs : null,
+  };
+  const saved = await db.addSegment(imdbId, segment);
+  if (saved) await logDecision(imdbId, { ...segment, id: saved.id }, 'new', 'approved', 'admin:hint');
+  await cache.invalidateTitle?.(imdbId);
+  res.status(201).json({ message: 'Scene added and confirmed for everyone', segment: publicSegment(saved) });
 });
 
 /* ------------------------------------------------------------------ */

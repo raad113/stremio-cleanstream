@@ -53,6 +53,11 @@ const ADMIN_PAGE = `<!DOCTYPE html>
     <p class="meta">What editors and you decided, newest first. Changed your mind? Press Undo to put the scene back as it was, or open the film to change it.</p>
     <div id="decisionList"></div>
   </div>
+  <div id="hints" class="card" style="display:none">
+    <div class="row"><strong>Possible scenes to check</strong><button id="reloadHints">Refresh</button></div>
+    <p class="meta">Found in hearing-impaired subtitles (notes such as [kissing] or [moaning]) while someone watched. Nothing is skipped until you confirm it. Open a film to check its hints.</p>
+    <div id="hintTitles"></div>
+  </div>
   <div id="finder" class="card" style="display:none">
     <div class="row"><strong>Find a film</strong></div>
     <p class="meta">Every scene of a film, whatever its state: confirm it, make it unconfirmed again, reject it, or change what kind of scene it is. Enter the IMDb id (tt1234567, or tt1234567:1:2 for an episode).</p>
@@ -211,8 +216,16 @@ const ADMIN_PAGE = `<!DOCTYPE html>
           '<button class="bad" data-clearcorr="' + esc(imdbId) + '">Remove all</button></div>' +
           '<p class="meta">' + data.corrections.map(c => fmtOff(c.offsetMs) + (c.editor ? ' (editor)' : '') + (c.updatedAt ? ' · ' + esc(String(c.updatedAt).slice(0, 10)) : '')).join('<br>') + '</p></div>'
         : '';
+      const hintRows = (data.hints || []).map(h => '<div class="row" style="border-top:1px solid var(--line);padding:6px 0" data-hint="' + esc(imdbId) + '|' + esc(h.refId) + '|' + h.startMs + '">' +
+          '<span>' + fmt(h.startMs) + '–' + fmt(h.endMs) + ' · <strong>' + esc(h.kind === 'kissing' ? 'kissing?' : h.kind === 'sex' ? 'sex scene?' : 'check') + '</strong>' +
+          ' · <span class="meta">' + esc((h.notes || []).join(', ')) + '</span></span>' +
+          '<span><button class="ok" data-hint-act="kissing">Kissing</button> <button class="ok" data-hint-act="sex">Sex</button> <button class="ok" data-hint-act="nudity">Nudity</button> ' +
+          '<button class="bad" data-hint-act="dismiss">Not a scene</button></span></div>').join('');
+      const hints = hintRows
+        ? '<div class="card"><div class="row"><span><strong>Possible scenes to check</strong> <span class="meta">from hearing-impaired subtitles; times are on the copy that found them. Confirming adds the scene for everyone</span></span></div>' + hintRows + '</div>'
+        : '';
       titleView.innerHTML = '<div class="row"><p><strong>' + esc(data.title || imdbId) + '</strong> <span class="meta">' + data.segments.length + ' scenes</span></p>' +
-        '<button class="bad" data-reset="' + esc(imdbId) + '" title="Remove every skip, mark, vote, fingerprint and timing correction of this film, and load its original imported skips again (unconfirmed)">Reset to source</button></div>' + corrections +
+        '<button class="bad" data-reset="' + esc(imdbId) + '" title="Remove every skip, mark, vote, fingerprint and timing correction of this film, and load its original imported skips again (unconfirmed)">Reset to source</button></div>' + hints + corrections +
         data.segments.map(s => '<div class="row" style="border-top:1px solid var(--line);padding:6px 0" data-seg="' + esc(imdbId) + '|' + esc(s.id) + '">' +
           '<span>' + fmt(s.startMs) + '–' + fmt(s.endMs) + ' · <strong>' + esc(stateText(s.status)) + '</strong>' +
           (s.comment ? ' · “' + esc(String(s.comment).slice(0, 60)) + '”' : '') +
@@ -230,6 +243,23 @@ const ADMIN_PAGE = `<!DOCTYPE html>
   document.getElementById('findGo').addEventListener('click', () => showTitle(document.getElementById('findId').value));
   document.getElementById('reloadDecisions').addEventListener('click', loadDecisions);
   titleView.addEventListener('click', async e => {
+    const hintAct = e.target.dataset && e.target.dataset.hintAct;
+    if (hintAct) {
+      const [imdbId, refId, startMs] = e.target.closest('[data-hint]').dataset.hint.split('|');
+      e.target.disabled = true;
+      const body = hintAct === 'dismiss'
+        ? { refId, startMs: Number(startMs), action: 'dismiss' }
+        : { refId, startMs: Number(startMs), action: 'accept', category: hintAct === 'kissing' ? 'sex' : hintAct, kissing: hintAct === 'kissing' };
+      const result = await api('/titles/' + encodeURIComponent(imdbId) + '/hints', { method: 'POST', body: JSON.stringify(body) });
+      await showTitle(imdbId);
+      const note = document.createElement('p');
+      note.className = 'meta';
+      note.textContent = (result && (result.message || result.error)) || 'Done';
+      titleView.prepend(note);
+      loadDecisions();
+      loadHints();
+      return;
+    }
     const reset = e.target.dataset && e.target.dataset.reset;
     if (reset) {
       if (!confirm('Reset this film to its original imported skips? Every skip, mark (also yours and other editors), vote, fingerprint and timing correction of this film is removed, and the original skips come back as unconfirmed. This cannot be undone, except from a server backup.')) return;
@@ -305,6 +335,28 @@ const ADMIN_PAGE = `<!DOCTYPE html>
     if (!list.querySelector('[data-id]')) list.innerHTML = '<p class="empty">No unconfirmed skips. 🎉</p>';
   });
 
+  const hintsCard = document.getElementById('hints');
+  const hintTitles = document.getElementById('hintTitles');
+  async function loadHints() {
+    try {
+      const data = await api('/hints');
+      if (!data || !Array.isArray(data.titles)) return;
+      hintsCard.style.display = '';
+      hintTitles.innerHTML = data.titles.length
+        ? data.titles.map(t => '<div class="row" style="border-top:1px solid var(--line);padding:6px 0"><span>' + esc(t.title || t.imdbId) + ' <span class="meta">' + esc(t.imdbId) + ' · ' + t.count + ' to check</span></span>' +
+            '<button data-open-hint="' + esc(t.imdbId) + '">Open film</button></div>').join('')
+        : '<p class="meta">Nothing to check right now.</p>';
+    } catch (e) {}
+  }
+  hintTitles.addEventListener('click', e => {
+    const open = e.target.dataset && e.target.dataset.openHint;
+    if (!open) return;
+    document.getElementById('findId').value = open;
+    showTitle(open);
+    document.getElementById('finder').scrollIntoView({ behavior: 'smooth' });
+  });
+  document.getElementById('reloadHints').addEventListener('click', loadHints);
+
   document.getElementById('go').addEventListener('click', () => {
     token = tokenInput.value.trim();
     try { sessionStorage.setItem('cs-admin', token); } catch (e) {}
@@ -313,8 +365,9 @@ const ADMIN_PAGE = `<!DOCTYPE html>
     loadDecisions();
     document.getElementById('finder').style.display = '';
     loadReports();
+    loadHints();
   });
-  if (token) { load(); loadEditors(); loadDecisions(); document.getElementById('finder').style.display = ''; loadReports(); }
+  if (token) { load(); loadEditors(); loadDecisions(); document.getElementById('finder').style.display = ''; loadReports(); loadHints(); }
 </script>
 </body>
 </html>`;
