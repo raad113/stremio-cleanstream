@@ -51,6 +51,32 @@ if (process.env.TRUST_PROXY) {
   app.set('trust proxy', /^\d+$/.test(process.env.TRUST_PROXY) ? Number(process.env.TRUST_PROXY) : process.env.TRUST_PROXY);
 }
 
+// Small protections for a public server
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  if (req.path.startsWith('/admin')) {
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Cache-Control', 'no-store');
+  }
+  next();
+});
+
+// Every address gets a generous number of requests; a flood from one address is
+// refused early so it cannot keep the database busy for everyone else
+const GENERAL_LIMIT_PER_5_MIN = Number(process.env.GENERAL_LIMIT_PER_5_MIN) || 6000;
+const generalHits = new Map();
+setInterval(() => generalHits.clear(), 5 * 60 * 1000).unref();
+app.use((req, res, next) => {
+  if (req.path === '/api/health') return next();
+  if (generalHits.size > 200000) generalHits.clear();
+  const n = (generalHits.get(req.ip) || 0) + 1;
+  generalHits.set(req.ip, n);
+  if (n > GENERAL_LIMIT_PER_5_MIN) return res.status(429).json({ error: 'Too many requests, please slow down' });
+  next();
+});
+
 /**
  * Auto-skip userscript for Stremio Web.
  * The server address and the viewer's filter choices are written into the

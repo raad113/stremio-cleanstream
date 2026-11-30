@@ -139,26 +139,48 @@ function agreedCorrections(entries) {
   return out;
 }
 
-const defaultLimitKey = (req) => (req.get('x-cleanstream-device') || '').slice(0, 64) || req.ip;
+const deviceOf = (req) => (req.get('x-cleanstream-device') || '').slice(0, 64);
+
+/** Per address, the limit is this many times the per-TV limit (several TVs can share a home). */
+const PER_ADDRESS_FACTOR = 5;
 
 /**
- * Very small in-memory rate limiter (per TV or address, per action).
+ * Very small in-memory rate limiter, per action. Each request counts for its TV
+ * (the app's id) and for its address: changing the app id does not get round
+ * the address's limit, and one busy TV does not use up its home's.
  */
-function rateLimit({ windowMs, max, keyGenerator }) {
+function rateLimit({ windowMs, max }) {
   const hits = new Map();
   setInterval(() => hits.clear(), windowMs).unref();
+  const count = key => {
+    if (hits.size > 200000) hits.clear(); // a flood from many addresses must not fill the memory
+    const n = (hits.get(key) || 0) + 1;
+    hits.set(key, n);
+    return n;
+  };
   return (req, res, next) => {
-    // Counted per TV (its app id) where the app sends one, else per address: behind a
-    // proxy without TRUST_PROXY every viewer has the proxy's address and would share one count
-    const key = (keyGenerator || defaultLimitKey)(req);
-    const count = (hits.get(key) || 0) + 1;
-    hits.set(key, count);
-    if (count > max) {
+    const device = deviceOf(req);
+    const overAddress = count('ip|' + req.ip) > max * PER_ADDRESS_FACTOR;
+    const overDevice = device ? count('dev|' + device) > max : false;
+    if (overAddress || overDevice) {
       return res.status(429).json({ error: 'Too many requests, please try again later' });
     }
     next();
   };
 }
+
+/* Wrong admin tokens and editor keys: after a few from one address, stop trying for a while */
+const AUTH_FAILURES_MAX = 10;
+const AUTH_FAILURE_WINDOW_MS = 15 * 60 * 1000;
+// Counted separately, so a TV with an old editor key does not lock the admin page of its home
+const authFailures = { admin: new Map(), editor: new Map() };
+setInterval(() => { authFailures.admin.clear(); authFailures.editor.clear(); }, AUTH_FAILURE_WINDOW_MS).unref();
+const tooManyAuthFailures = (req, kind = 'admin') => (authFailures[kind].get(req.ip) || 0) >= AUTH_FAILURES_MAX;
+const noteAuthFailure = (req, kind = 'admin') => {
+  const map = authFailures[kind];
+  if (map.size > 100000) map.clear();
+  map.set(req.ip, (map.get(req.ip) || 0) + 1);
+};
 
 const contributeLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: Number(process.env.CONTRIBUTE_LIMIT_PER_HOUR) || 60 });
 const voteLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: Number(process.env.VOTE_LIMIT_PER_HOUR) || 300 });
@@ -167,11 +189,15 @@ const voteLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: Number(process.en
  * Admin access: Authorization: Bearer <ADMIN_TOKEN>. Disabled when ADMIN_TOKEN is not set.
  */
 function requireAdmin(req, res, next) {
+  if (tooManyAuthFailures(req)) return res.status(429).json({ error: 'Too many wrong tokens. Try again in 15 minutes' });
   const token = process.env.ADMIN_TOKEN || '';
   const given = (req.get('authorization') || '').replace(/^Bearer\s+/i, '');
   const ok = token.length >= 16 && given.length === token.length &&
     crypto.timingSafeEqual(Buffer.from(given), Buffer.from(token));
-  if (!ok) return res.status(401).json({ error: 'Admin token required' });
+  if (!ok) {
+    if (given) noteAuthFailure(req);
+    return res.status(401).json({ error: 'Admin token required' });
+  }
   next();
 }
 
@@ -198,11 +224,14 @@ async function listEditors() {
 /** The editor whose key came with this request, or null. */
 async function editorFor(req) {
   const key = String(req.get('x-cleanstream-editor') || '').trim();
-  if (key.length < 20) return null;
+  if (!key) return null;
+  if (tooManyAuthFailures(req, 'editor')) return null;
   const hash = hashKey(key);
   const editors = await listEditors();
-  return editors.find(e => e.keyHash.length === hash.length &&
+  const editor = key.length < 20 ? null : editors.find(e => e.keyHash.length === hash.length &&
     crypto.timingSafeEqual(Buffer.from(e.keyHash), Buffer.from(hash))) || null;
+  if (!editor) noteAuthFailure(req, 'editor');
+  return editor;
 }
 
 /**
@@ -1104,8 +1133,8 @@ const MAX_REPORTS = 100;
 const MAX_REPORT_CHARS = 20000;
 // Per TV (its app id) where given. Sync reports, sent by a person from the timing
 // panel, have their own allowance so automatic error reports can never use it up.
-const errorReportLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 20, keyGenerator: defaultLimitKey });
-const syncReportLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 30, keyGenerator: defaultLimitKey });
+const errorReportLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 20 });
+const syncReportLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 30 });
 const reportLimiter = (req, res, next) =>
   ((req.body && req.body.kind) === 'sync' ? syncReportLimiter : errorReportLimiter)(req, res, next);
 
