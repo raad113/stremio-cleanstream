@@ -61,6 +61,11 @@ folders in `/etc/cleanstream-maintain.conf`, prune, reboot if needed.
   with only unconfirmed ones would play unfiltered). "Marked, not confirmed
   yet" (`cleanstream-marked`) lists films with viewers' unconfirmed marks (not
   imported data), newest change first, without the CleanStream band.
+- `src/utils/titleInfo.js`: a title first created by a viewer's mark (the app
+  sends only the IMDb id) gets its name and year looked up, on TMDB when
+  `TMDB_API_KEY` is set, else on Cinemeta. Episodes are named "Show - S1E2".
+  Titles still without a name are retried at each start (up to 300). Names
+  given by the admin or an import are never replaced.
 - `src/admin/adminPage.js`: the admin page (`/admin`): unconfirmed skips,
   editors, Recent decisions (Undo), Possible scenes to check (hints), Find a
   film (confirm/unconfirm/reject, category, remove fingerprint, timing

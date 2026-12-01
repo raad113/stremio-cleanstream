@@ -41,6 +41,7 @@ module.exports = {
   listPending: repository.listPending,
   listDisputed: repository.listDisputed,
   listMarkedTitles: repository.listMarkedTitles,
+  listUnnamedTitles: repository.listUnnamedTitles,
   restoreVoteRejections: repository.restoreVoteRejections,
   getContributor: repository.getContributor,
   saveContributor: repository.saveContributor,

@@ -549,6 +549,12 @@ async function startServer() {
     console.warn('[Fix] Vote rejection fix failed (will retry on next start):', err.message);
   }
 
+  // Titles viewers created before names were looked up: fill in their names and
+  // years in the background (a few hundred per start, slowly)
+  require('./utils/titleInfo').fillMissingTitleInfo()
+    .then(filled => { if (filled) console.log(`[Titles] Filled in the names of ${filled} title(s)`); })
+    .catch(err => console.warn('[Titles] Name lookup failed:', err.message));
+
   // Daily VideoSkip / weekly public CleanStream imports (as unconfirmed skips)
   require('./community/dailyImport').startDailyImport();
 

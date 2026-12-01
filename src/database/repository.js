@@ -681,6 +681,18 @@ async function listMarkedTitles({ limit = 100, offset = 0, type } = {}) {
   }));
 }
 
+/** Ids of titles that have no name (created by a viewer's mark), newest first. */
+async function listUnnamedTitles({ limit = 300 } = {}) {
+  if (!isPostgresAvailable()) return jsonDb.listUnnamedTitles({ limit });
+  const rows = await getClient().title.findMany({
+    where: { OR: [{ title: null }, { title: '' }] },
+    orderBy: { updatedAt: 'desc' },
+    take: limit,
+    select: { imdbId: true },
+  });
+  return rows.map(r => r.imdbId);
+}
+
 /**
  * Search titles
  */
@@ -763,6 +775,7 @@ module.exports = {
   listPending,
   listDisputed,
   listMarkedTitles,
+  listUnnamedTitles,
   restoreVoteRejections,
   getContributor,
   saveContributor,

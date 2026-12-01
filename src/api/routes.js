@@ -641,6 +641,11 @@ router.post('/contribute/:imdbId', contributeLimiter, express.json({ limit: '400
       await decideSegment(imdbId, other, 'approved');
     }
     if (corroborates.length > 0) await creditContributor(contributorHash, 'approved');
+    // A title first created by this mark has no name or year: look them up (in the
+    // background, so the viewer does not wait), or the rows would show "tt1234567"
+    if (!filterData || !filterData.title) {
+      require('../utils/titleInfo').fillTitleInfo(imdbId).catch(() => {});
+    }
     await cache.invalidateTitle?.(imdbId);
 
     res.status(201).json({

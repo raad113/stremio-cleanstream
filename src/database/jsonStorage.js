@@ -365,6 +365,15 @@ function listTitles({ limit = 100, offset = 0, sortBy = 'recent', type } = {}) {
   return titles.slice(offset, offset + limit).map(summarize);
 }
 
+/** See repository.listUnnamedTitles. */
+function listUnnamedTitles({ limit = 300 } = {}) {
+  return [...loadIndex().values()]
+    .filter(t => !t.title)
+    .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
+    .slice(0, limit)
+    .map(t => t.imdbId);
+}
+
 /** See repository.listMarkedTitles. */
 function listMarkedTitles({ limit = 100, offset = 0, type } = {}) {
   const waiting = t => (t.segments || []).filter(s => (s.status || 'pending') === 'pending' && s.contributorHash).length;
@@ -414,6 +423,7 @@ module.exports = {
   listPending,
   listDisputed,
   listMarkedTitles,
+  listUnnamedTitles,
   restoreVoteRejections,
   getContributor,
   saveContributor,

@@ -361,3 +361,28 @@ test('"Marked, not confirmed yet" lists films with viewers\' unconfirmed marks o
   assert.ok(!ids.includes(confirmed));
   assert.strictEqual(jsonDb.listMarkedTitles({}).find(t => t.imdbId === marked).segmentCount, 1);
 });
+
+test('title names and years for films and episodes viewers marked first', () => {
+  const { infoFromTmdbFind, infoFromCinemeta, yearOf } = require('../src/utils/titleInfo');
+  assert.deepStrictEqual(
+    infoFromTmdbFind({ movie_results: [{ title: ' Paddington 2 ', release_date: '2017-11-10' }] }, 'tt4468740'),
+    { title: 'Paddington 2', year: 2017, type: 'movie' });
+  // Episodes get the show's name in the "Show - S1E2" form the TV row reads
+  assert.deepStrictEqual(
+    infoFromTmdbFind({ tv_results: [{ name: 'Bluey', first_air_date: '2018-10-01' }] }, 'tt7678620:2:5'),
+    { title: 'Bluey - S2E5', year: 2018, type: 'episode' });
+  assert.strictEqual(infoFromTmdbFind({ movie_results: [] }, 'tt0000001'), null);
+  assert.strictEqual(infoFromTmdbFind(null, 'tt0000001'), null);
+  assert.deepStrictEqual(
+    infoFromCinemeta({ meta: { name: 'Up', releaseInfo: '2009' } }, 'tt1049413'),
+    { title: 'Up', year: 2009, type: 'movie' });
+  assert.strictEqual(infoFromCinemeta({ meta: { name: '' } }, 'tt1049413'), null);
+  assert.strictEqual(yearOf('2019–2023'), 2019);
+  assert.strictEqual(yearOf('soon'), null);
+  assert.strictEqual(yearOf('0001'), null);
+});
+
+test('titles without a name are found for the lookup', () => {
+  jsonDb.addSegment('tt7700010', { startMs: 1000, endMs: 4000, category: 'sex', severity: 'low', channel: 'both', status: 'pending', contributorHash: 'viewer1' });
+  assert.ok(jsonDb.listUnnamedTitles({}).includes('tt7700010'));
+});
