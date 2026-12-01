@@ -124,7 +124,16 @@ async function discoverMetas(type, genre, skip) {
  * Handle catalog requests from Stremio
  * @param {object} args - { type, id, extra }
  */
-async function catalogHandler({ type, id, extra }) {
+async function catalogHandler(args) {
+  const result = await catalogHandlerInner(args);
+  // Draw the row's posters ahead, so they are ready when the TV asks for them
+  try {
+    require('../utils/posterRender').warmPosters((result.metas || []).map(m => m.poster).filter(Boolean));
+  } catch (e) { /* drawing ahead is only a help */ }
+  return result;
+}
+
+async function catalogHandlerInner({ type, id, extra }) {
   const skip = extra?.skip ? parseInt(extra.skip, 10) || 0 : 0;
   const search = extra?.search;
 

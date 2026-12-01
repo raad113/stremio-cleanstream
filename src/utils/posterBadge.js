@@ -18,7 +18,7 @@ const sharp = require('sharp');
 const WIDTH = 500;
 const HEIGHT = 750;
 const FETCH_TIMEOUT_MS = 8000;
-const CACHE_LIMIT = 500;
+const CACHE_LIMIT = 1500; // about 60 KB each
 
 // Your own free TMDB key (themoviedb.org > Settings > API). Each developer must use their own key.
 const TMDB_API_KEY = process.env.TMDB_API_KEY || '';

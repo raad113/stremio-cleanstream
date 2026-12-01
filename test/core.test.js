@@ -471,3 +471,10 @@ test('chosen artwork: only TMDB pictures, English and text-free first', () => {
   assert.strictEqual(options.backdrops[0].url, 'https://image.tmdb.org/t/p/w1280/backdrop44.jpg');
   assert.strictEqual(options.posters[0].preview, 'https://image.tmdb.org/t/p/w185/english22.jpg');
 });
+
+test('poster options: known badge texts only, band and digital switches', () => {
+  const { posterOptions } = require('../src/utils/posterRender');
+  assert.deepStrictEqual(posterOptions({ d: '4 skips', t: 'Up', band: '0' }), { detail: '4 skips', title: 'Up', band: false, withDigital: true });
+  assert.strictEqual(posterOptions({ d: 'anything else' }).detail, 'Family-friendly skips');
+  assert.strictEqual(posterOptions({ digital: '0' }).withDigital, false);
+});
