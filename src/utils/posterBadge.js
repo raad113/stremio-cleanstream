@@ -200,7 +200,7 @@ async function getBadgedPoster(imdbId, { detail = 'Family-friendly skips', title
 
   const output = await sharp(baseJpeg)
     .composite(layers)
-    .jpeg({ quality: 84, mozjpeg: true })
+    .jpeg({ quality: 84 }) // plain JPEG: mozjpeg is about 4x slower to encode
     .toBuffer();
 
   // Do not keep placeholder posters for long: the real poster may load next time
