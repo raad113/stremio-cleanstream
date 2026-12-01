@@ -41,6 +41,9 @@ const MOVIE_PRESETS = {
   Animation: { ...released(), with_genres: '16', 'vote_count.gte': '100' },
   'Studio Ghibli': { with_companies: '10342', sort_by: 'primary_release_date.desc' },
   Documentaries: { ...released(), with_genres: '99', 'vote_count.gte': '50' },
+  // New films rated PG or PG-13 in the US (used behind the app's profile screen too)
+  'Action (PG-13)': { ...released(), recentYears: 3, with_genres: '28', certification_country: 'US', certification: 'PG|PG-13', with_original_language: 'en', 'vote_count.gte': '100' },
+  'Drama (PG-13)': { ...released(), recentYears: 3, with_genres: '18', without_genres: '27|10749', certification_country: 'US', certification: 'PG|PG-13', with_original_language: 'en', 'vote_count.gte': '100' },
   '2020s': decade(2020),
   '2010s': decade(2010),
   '2000s': decade(2000),
@@ -96,7 +99,12 @@ function discover(type, presetName, page = 1) {
     if (preset.trending) {
       data = await tmdb(`/trending/${mediaType}/week`, { page: String(page) });
     } else {
-      const { trending, ...params } = preset;
+      const { trending, recentYears, ...params } = preset;
+      if (recentYears) {
+        const from = new Date();
+        from.setFullYear(from.getFullYear() - recentYears);
+        params['primary_release_date.gte'] = from.toISOString().slice(0, 10);
+      }
       // Presets are built once at start-up; keep "released up to today" current
       if (params['release_date.lte']) params['release_date.lte'] = today();
       data = await tmdb(`/discover/${mediaType}`, {
