@@ -1196,19 +1196,58 @@ router.delete('/admin/reports', requireAdmin, async (req, res) => {
 const STARTER_KEY = 'starterAddons';
 const starter = require('../community/starterAddons');
 
+/* ------------------------------------------------------------------ */
+/* Chosen artwork (editors pick another poster or backdrop for everyone) */
+/* ------------------------------------------------------------------ */
+
+const ARTWORK_KEY = 'artwork';
+const artwork = require('../community/artwork');
+
+/** GET /api/artwork: every chosen poster and backdrop, { items: { tt123: { poster, background } } }. */
+router.get('/artwork', async (req, res) => {
+  const items = (await db.getImportState(ARTWORK_KEY)) || {};
+  res.set('Cache-Control', 'public, max-age=300');
+  res.json({ items });
+});
+
+/** GET /api/editor/artwork/:imdbId/options: the pictures TMDB has for it (editors only). */
+router.get('/editor/artwork/:imdbId/options', voteLimiter, async (req, res) => {
+  const editor = await editorFor(req);
+  if (!editor) return res.status(403).json({ error: 'Editor key required' });
+  const options = await artwork.artworkOptions(req.params.imdbId).catch(() => null);
+  if (!options) return res.status(404).json({ error: 'No pictures found for this title' });
+  res.json(options);
+});
+
 /**
- * GET /api/sensitive-artwork: IMDb ids of films and shows whose posters and
- * backdrops the app covers, because the skip data has strong sexual content or
- * nudity in them (see repository.listSensitiveArtworkIds).
+ * PUT /api/editor/artwork/:imdbId { poster?, background? }: an editor chooses another
+ * poster and/or backdrop for everyone; null brings back the original. Only TMDB
+ * picture addresses are accepted. Logged, like every editor decision.
  */
-router.get('/sensitive-artwork', async (req, res) => {
-  try {
-    const ids = await db.listSensitiveArtworkIds();
-    res.set('Cache-Control', 'public, max-age=3600');
-    res.json({ ids });
-  } catch (err) {
-    res.status(500).json({ error: 'Failed to list titles' });
+router.put('/editor/artwork/:imdbId', voteLimiter, express.json({ limit: '2kb' }), async (req, res) => {
+  const editor = await editorFor(req);
+  if (!editor) return res.status(403).json({ error: 'Editor key required' });
+  const imdbId = String(req.params.imdbId).split(':')[0];
+  if (!/^tt\d+$/.test(imdbId)) return res.status(400).json({ error: 'Invalid id' });
+  const body = req.body || {};
+  const items = (await db.getImportState(ARTWORK_KEY)) || {};
+  const current = { ...(items[imdbId] || {}) };
+  for (const field of ['poster', 'background']) {
+    if (!(field in body)) continue;
+    if (body[field] === null) { delete current[field]; continue; }
+    if (!artwork.isTmdbImage(body[field])) return res.status(400).json({ error: `The ${field} must be a TMDB picture` });
+    current[field] = body[field];
   }
+  if (current.poster || current.background) {
+    items[imdbId] = { ...current, by: editor.name, at: new Date().toISOString() };
+  } else {
+    delete items[imdbId];
+  }
+  await db.setImportState(ARTWORK_KEY, items);
+  const what = Object.keys(body).filter(k => k === 'poster' || k === 'background').join(' and ') || 'artwork';
+  await logDecision(imdbId, { id: '-', startMs: 0, endMs: 0, category: 'artwork' }, 'original',
+    items[imdbId] ? `chose another ${what}` : 'original pictures', `editor:${editor.name}`);
+  res.json({ item: items[imdbId] || null });
 });
 
 /** GET /api/starter-addons: the add-ons the app offers new viewers ({ name, url }). Public. */

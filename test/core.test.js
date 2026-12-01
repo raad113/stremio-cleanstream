@@ -447,3 +447,27 @@ test('sensitive artwork: films with strong sexual content or nudity, shows by th
   assert.ok(ids.includes('tt7700033')); // the show, from its episode
   assert.ok(!ids.includes('tt7700034')); // rejected
 });
+
+test('chosen artwork: only TMDB pictures, English and text-free first', () => {
+  const { isTmdbImage, optionsFromTmdbImages } = require('../src/community/artwork');
+  assert.ok(isTmdbImage('https://image.tmdb.org/t/p/w500/abcDEF123.jpg'));
+  assert.ok(!isTmdbImage('https://evil.example/abcDEF123.jpg'));
+  assert.ok(!isTmdbImage('https://image.tmdb.org/t/p/w500/../x.jpg'));
+  assert.ok(!isTmdbImage(null));
+  const options = optionsFromTmdbImages({
+    posters: [
+      { file_path: '/french111.jpg', iso_639_1: 'fr', vote_average: 9 },
+      { file_path: '/english22.jpg', iso_639_1: 'en', vote_average: 5 },
+      { file_path: '/textless3.jpg', iso_639_1: null, vote_average: 7 },
+      { file_path: 'bad', iso_639_1: 'en' },
+    ],
+    backdrops: [{ file_path: '/backdrop44.jpg', iso_639_1: null }],
+  });
+  assert.deepStrictEqual(options.posters.map(p => p.url), [
+    'https://image.tmdb.org/t/p/w500/english22.jpg',
+    'https://image.tmdb.org/t/p/w500/textless3.jpg',
+    'https://image.tmdb.org/t/p/w500/french111.jpg',
+  ]);
+  assert.strictEqual(options.backdrops[0].url, 'https://image.tmdb.org/t/p/w1280/backdrop44.jpg');
+  assert.strictEqual(options.posters[0].preview, 'https://image.tmdb.org/t/p/w185/english22.jpg');
+});
