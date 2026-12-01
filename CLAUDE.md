@@ -66,6 +66,10 @@ folders in `/etc/cleanstream-maintain.conf`, prune, reboot if needed.
   `TMDB_API_KEY` is set, else on Cinemeta. Episodes are named "Show - S1E2".
   Titles still without a name are retried at each start (up to 300). Names
   given by the admin or an import are never replaced.
+- `src/community/starterAddons.js` + `GET /api/starter-addons`: the add-ons the
+  app offers once on a TV's first start (admin page "Starter add-ons"). Only
+  plain addresses are accepted (no settings or keys in the path, no query), and
+  they are checked again when served, so the owner's keys are never shared.
 - `src/admin/adminPage.js`: the admin page (`/admin`): unconfirmed skips,
   editors, Recent decisions (Undo), Possible scenes to check (hints), Find a
   film (confirm/unconfirm/reject, category, remove fingerprint, timing

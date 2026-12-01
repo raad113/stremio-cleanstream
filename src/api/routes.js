@@ -1189,6 +1189,37 @@ router.delete('/admin/reports', requireAdmin, async (req, res) => {
   res.json({ message: 'Reports cleared' });
 });
 
+/* ------------------------------------------------------------------ */
+/* Starter add-ons (offered once by the app on a TV's first start)      */
+/* ------------------------------------------------------------------ */
+
+const STARTER_KEY = 'starterAddons';
+const starter = require('../community/starterAddons');
+
+/** GET /api/starter-addons: the add-ons the app offers new viewers ({ name, url }). Public. */
+router.get('/starter-addons', async (req, res) => {
+  const list = (await db.getImportState(STARTER_KEY)) || [];
+  res.set('Cache-Control', 'public, max-age=600');
+  // Checked again on the way out, so a key can never leave through this list
+  res.json({ addons: list.filter(a => a && a.url && !starter.starterUrlProblem(a.url)).map(({ name, url }) => ({ name, url })) });
+});
+
+/** GET /api/admin/starter-addons: the current list. */
+router.get('/admin/starter-addons', requireAdmin, async (req, res) => {
+  res.json({ addons: (await db.getImportState(STARTER_KEY)) || [] });
+});
+
+/**
+ * PUT /api/admin/starter-addons { urls: [...] }: replace the list. Addresses that
+ * carry settings or anything like a key are refused, and each add-on must load.
+ */
+router.put('/admin/starter-addons', requireAdmin, express.json({ limit: '16kb' }), async (req, res) => {
+  const urls = Array.isArray(req.body && req.body.urls) ? req.body.urls.slice(0, 50) : [];
+  const { addons, problems } = await starter.checkStarterList(urls);
+  await db.setImportState(STARTER_KEY, addons);
+  res.json({ addons, problems });
+});
+
 /** GET /api/admin/editors: trusted editors (names only, never keys). */
 router.get('/admin/editors', requireAdmin, async (req, res) => {
   const editors = await listEditors();

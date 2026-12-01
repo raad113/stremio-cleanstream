@@ -386,3 +386,30 @@ test('titles without a name are found for the lookup', () => {
   jsonDb.addSegment('tt7700010', { startMs: 1000, endMs: 4000, category: 'sex', severity: 'low', channel: 'both', status: 'pending', contributorHash: 'viewer1' });
   assert.ok(jsonDb.listUnnamedTitles({}).includes('tt7700010'));
 });
+
+test('starter add-ons: only plain addresses, never one that carries settings or a key', async () => {
+  const { starterUrlProblem, manifestUrl, checkStarterList } = require('../src/community/starterAddons');
+  // Plain addresses are fine
+  assert.strictEqual(starterUrlProblem('https://v3-cinemeta.strem.io/manifest.json'), null);
+  assert.strictEqual(starterUrlProblem('https://opensubtitles-v3.strem.io/manifest.json'), null);
+  assert.strictEqual(starterUrlProblem('https://example.org/stremio/manifest.json'), null);
+  // Settings or keys in the address are refused
+  assert.ok(starterUrlProblem('https://torrentio.strem.fun/realdebrid=ABC123|qualityfilter=4k/manifest.json'));
+  assert.ok(starterUrlProblem('https://aiometadata.example/stremio/6f1c2a9e-4b7d-4c1a-9f3e-2d8b7a6c5e4f/manifest.json'));
+  assert.ok(starterUrlProblem('https://addon.example/eyJ0bWRiS2V5IjoiYWJjIn0/manifest.json'));
+  assert.ok(starterUrlProblem('https://addon.example/manifest.json?apikey=abc'));
+  assert.ok(starterUrlProblem('https://addon.example/%7B%22key%22%3A%22abc%22%7D/manifest.json'));
+  assert.ok(starterUrlProblem('https://user:pass@addon.example/manifest.json'));
+  assert.ok(starterUrlProblem('http://addon.example/manifest.json'));
+  assert.ok(starterUrlProblem('not an address'));
+  assert.strictEqual(manifestUrl('https://addon.example/'), 'https://addon.example/manifest.json');
+  // The list keeps only add-ons that load, without duplicates
+  const result = await checkStarterList([
+    'https://v3-cinemeta.strem.io/manifest.json',
+    'https://v3-cinemeta.strem.io',
+    'https://down.example/manifest.json',
+    'https://torrentio.strem.fun/realdebrid=ABC/manifest.json',
+  ], { loadName: async url => (url.includes('cinemeta') ? 'Cinemeta' : null) });
+  assert.deepStrictEqual(result.addons, [{ name: 'Cinemeta', url: 'https://v3-cinemeta.strem.io/manifest.json' }]);
+  assert.strictEqual(result.problems.length, 2);
+});

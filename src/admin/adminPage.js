@@ -53,6 +53,12 @@ const ADMIN_PAGE = `<!DOCTYPE html>
     <p class="meta">What editors and you decided, newest first. Changed your mind? Press Undo to put the scene back as it was, or open the film to change it.</p>
     <div id="decisionList"></div>
   </div>
+  <div id="starter" class="card" style="display:none">
+    <div class="row"><strong>Starter add-ons</strong><button id="saveStarter" class="ok">Save</button></div>
+    <p class="meta">Offered once on a TV's first start (viewers can say no), so people who never added an add-on still have something to watch. One address per line, ending in manifest.json. Only plain addresses are accepted: an address with settings or a key in it (often the long part before manifest.json) is refused, so your own keys are never shared. Add-ons that need a key must be set up by each viewer.</p>
+    <textarea id="starterUrls" rows="6" style="width:100%" placeholder="https://v3-cinemeta.strem.io/manifest.json"></textarea>
+    <div id="starterResult" class="meta"></div>
+  </div>
   <div id="hints" class="card" style="display:none">
     <div class="row"><strong>Possible scenes to check</strong><button id="reloadHints">Refresh</button></div>
     <p class="meta">Found in hearing-impaired subtitles (notes such as [kissing] or [moaning]) while someone watched. Nothing is skipped until you confirm it. Open a film to check its hints.</p>
@@ -116,6 +122,31 @@ const ADMIN_PAGE = `<!DOCTYPE html>
       list.innerHTML = '<p class="empty">' + esc(e.message) + '</p>';
     }
   }
+
+  const starterCard = document.getElementById('starter');
+  const starterUrls = document.getElementById('starterUrls');
+  const starterResult = document.getElementById('starterResult');
+  const NL = String.fromCharCode(10);
+  function showStarter(data) {
+    const ok = (data.addons || []).map(a => '<div>✓ ' + esc(a.name) + ' <span class="meta">' + esc(a.url) + '</span></div>').join('');
+    const bad = (data.problems || []).map(p => '<div style="color:var(--bad)">✗ ' + esc(p.url) + ': ' + esc(p.problem) + '</div>').join('');
+    starterResult.innerHTML = (ok || '<div>No starter add-ons yet.</div>') + bad;
+  }
+  async function loadStarter() {
+    try {
+      const data = await api('/starter-addons');
+      starterCard.style.display = '';
+      starterUrls.value = (data.addons || []).map(a => a.url).join(NL);
+      showStarter(data);
+    } catch (e) { /* shown with the skip list */ }
+  }
+  document.getElementById('saveStarter').addEventListener('click', async () => {
+    starterResult.textContent = 'Checking each add-on…';
+    const urls = starterUrls.value.split(NL).map(s => s.trim()).filter(Boolean);
+    const data = await api('/starter-addons', { method: 'PUT', body: JSON.stringify({ urls }) });
+    starterUrls.value = (data.addons || []).map(a => a.url).join(NL);
+    showStarter(data);
+  });
 
   const editorsCard = document.getElementById('editors');
   const editorList = document.getElementById('editorList');
@@ -363,12 +394,13 @@ const ADMIN_PAGE = `<!DOCTYPE html>
     try { sessionStorage.setItem('cs-admin', token); } catch (e) {}
     load();
     loadEditors();
+    loadStarter();
     loadDecisions();
     document.getElementById('finder').style.display = '';
     loadReports();
     loadHints();
   });
-  if (token) { load(); loadEditors(); loadDecisions(); document.getElementById('finder').style.display = ''; loadReports(); loadHints(); }
+  if (token) { load(); loadEditors(); loadDecisions(); document.getElementById('finder').style.display = ''; loadReports(); loadHints(); loadStarter(); }
 </script>
 </body>
 </html>`;
