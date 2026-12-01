@@ -60,7 +60,9 @@ folders in `/etc/cleanstream-maintain.conf`, prune, reboot if needed.
   Skips" / TV shows list only titles with at least one confirmed scene (a title
   with only unconfirmed ones would play unfiltered). "Marked, not confirmed
   yet" (`cleanstream-marked`) lists films with viewers' unconfirmed marks (not
-  imported data), newest change first, without the CleanStream band.
+  imported data), newest change first, without the CleanStream band. "Not confirmed
+  yet" (`cleanstream-unconfirmed`) lists films none of whose scenes is
+  confirmed (imported or marked), newest change first, also without the band.
 - `src/utils/titleInfo.js`: a title first created by a viewer's mark (the app
   sends only the IMDb id) gets its name and year looked up, on TMDB when
   `TMDB_API_KEY` is set, else on Cinemeta. Episodes are named "Show - S1E2".

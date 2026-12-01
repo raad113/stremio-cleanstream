@@ -413,3 +413,14 @@ test('starter add-ons: only plain addresses, never one that carries settings or 
   assert.deepStrictEqual(result.addons, [{ name: 'Cinemeta', url: 'https://v3-cinemeta.strem.io/manifest.json' }]);
   assert.strictEqual(result.problems.length, 2);
 });
+
+test('"Not confirmed yet" lists films with no confirmed scene, imported ones too', () => {
+  const imported = 'tt7700021';
+  const mixed = 'tt7700022';
+  jsonDb.addSegment(imported, { startMs: 1000, endMs: 4000, category: 'nudity', severity: 'high', channel: 'both', status: 'pending' });
+  jsonDb.addSegment(mixed, { startMs: 1000, endMs: 4000, category: 'nudity', severity: 'high', channel: 'both', status: 'pending' });
+  jsonDb.addSegment(mixed, { startMs: 9000, endMs: 12000, category: 'sex', severity: 'high', channel: 'both', status: 'approved' });
+  const ids = jsonDb.listUnconfirmedTitles({}).map(t => t.imdbId);
+  assert.ok(ids.includes(imported));
+  assert.ok(!ids.includes(mixed)); // has a confirmed scene: in the other rows already
+});

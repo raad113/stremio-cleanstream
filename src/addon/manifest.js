@@ -96,6 +96,14 @@ const manifest = {
     },
     {
       type: 'movie',
+      id: 'cleanstream-unconfirmed',
+      name: 'CleanStream - Not confirmed yet',
+      extra: [
+        { name: 'skip', isRequired: false },
+      ],
+    },
+    {
+      type: 'movie',
       id: 'cleanstream-popular',
       name: 'CleanStream - Most Skips',
       extra: [

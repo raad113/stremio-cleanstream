@@ -164,6 +164,26 @@ async function catalogHandler({ type, id, extra }) {
       };
     }
 
+    // Films none of whose scenes is confirmed yet (imported, or marked by viewers)
+    if (id === 'cleanstream-unconfirmed') {
+      const titles = await db.listUnconfirmedTitles({ limit: PAGE_SIZE, offset: skip, type: 'movie' });
+      return {
+        metas: titles.map(t => ({
+          id: t.imdbId,
+          type: 'movie',
+          name: t.title || t.imdbId,
+          // No CleanStream band: nothing in these films is confirmed yet
+          poster: posterUrl(t.imdbId, '', t.title, { band: false }),
+          posterShape: 'poster',
+          description: `CleanStream: ${plural(t.segmentCount || 0, 'scene')} found, none confirmed yet. ` +
+            "Children's profiles skip them anyway; adults are asked about each one.",
+          year: t.year,
+          releaseInfo: t.year ? String(t.year) : undefined,
+        })),
+        cacheMaxAge: 600,
+      };
+    }
+
     if (id === 'cleanstream-digital') {
       return { metas: await digitalReleaseMetas(skip), cacheMaxAge: 3600 };
     }

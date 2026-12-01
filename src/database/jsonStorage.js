@@ -374,6 +374,17 @@ function listUnnamedTitles({ limit = 300 } = {}) {
     .map(t => t.imdbId);
 }
 
+/** See repository.listUnconfirmedTitles. */
+function listUnconfirmedTitles({ limit = 100, offset = 0, type } = {}) {
+  const status = s => s.status || 'pending';
+  const waiting = t => (t.segments || []).filter(s => status(s) === 'pending').length;
+  let titles = [...loadIndex().values()]
+    .filter(t => waiting(t) > 0 && !(t.segments || []).some(s => status(s) === 'approved'));
+  if (type) titles = titles.filter(t => (t.type || 'movie') === type);
+  titles.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+  return titles.slice(offset, offset + limit).map(t => ({ ...summarize(t), segmentCount: waiting(t) }));
+}
+
 /** See repository.listMarkedTitles. */
 function listMarkedTitles({ limit = 100, offset = 0, type } = {}) {
   const waiting = t => (t.segments || []).filter(s => (s.status || 'pending') === 'pending' && s.contributorHash).length;
@@ -423,6 +434,7 @@ module.exports = {
   listPending,
   listDisputed,
   listMarkedTitles,
+  listUnconfirmedTitles,
   listUnnamedTitles,
   restoreVoteRejections,
   getContributor,

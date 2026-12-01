@@ -681,6 +681,28 @@ async function listMarkedTitles({ limit = 100, offset = 0, type } = {}) {
   }));
 }
 
+/**
+ * Titles none of whose scenes is confirmed yet, imported or marked by viewers, the
+ * most recently changed first: the "Not confirmed yet" row. segmentCount is the
+ * number of unconfirmed scenes.
+ */
+async function listUnconfirmedTitles({ limit = 100, offset = 0, type } = {}) {
+  if (!isPostgresAvailable()) return jsonDb.listUnconfirmedTitles({ limit, offset, type });
+  const titles = await getClient().title.findMany({
+    where: {
+      segments: { some: { status: 'pending' }, none: { status: 'approved' } },
+      ...(type ? { type } : {}),
+    },
+    take: limit,
+    skip: offset,
+    orderBy: { updatedAt: 'desc' },
+    include: { _count: { select: { segments: { where: { status: 'pending' } } } } },
+  });
+  return titles.map(t => ({
+    imdbId: t.imdbId, title: t.title, year: t.year, type: t.type, segmentCount: t._count.segments,
+  }));
+}
+
 /** Ids of titles that have no name (created by a viewer's mark), newest first. */
 async function listUnnamedTitles({ limit = 300 } = {}) {
   if (!isPostgresAvailable()) return jsonDb.listUnnamedTitles({ limit });
@@ -775,6 +797,7 @@ module.exports = {
   listPending,
   listDisputed,
   listMarkedTitles,
+  listUnconfirmedTitles,
   listUnnamedTitles,
   restoreVoteRejections,
   getContributor,

@@ -64,6 +64,7 @@ function buildCollection() {
       folder('CleanStream Ready', '🛡️', [addon('movie', 'cleanstream-popular')]),
       folder('Recently Added Skips', '🆕', [addon('movie', 'cleanstream-recent')]),
       folder('Marked, Not Confirmed Yet', '📝', [addon('movie', 'cleanstream-marked')]),
+      folder('Not Confirmed Yet', '⏳', [addon('movie', 'cleanstream-unconfirmed')]),
       folder('TV Shows with Skips', '📺', [addon('series', 'cleanstream-series')]),
       folder('New Digital Releases', '💿', [addon('movie', 'cleanstream-digital')]),
     ], { pinToTop: true }),
