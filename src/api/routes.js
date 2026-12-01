@@ -1250,6 +1250,22 @@ router.put('/editor/artwork/:imdbId', voteLimiter, express.json({ limit: '2kb' }
   res.json({ item: items[imdbId] || null });
 });
 
+/**
+ * GET /api/not-for-children: IMDb ids of films and shows with strong sexual content
+ * or nudity in the skip data (see repository.listSensitiveArtworkIds). On children's
+ * profiles the app leaves them out of the Nuvio Clean rows: skipping scenes doesn't
+ * make such a film suitable for children.
+ */
+router.get('/not-for-children', async (req, res) => {
+  try {
+    const ids = await db.listSensitiveArtworkIds();
+    res.set('Cache-Control', 'public, max-age=3600');
+    res.json({ ids });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to list titles' });
+  }
+});
+
 /** GET /api/starter-addons: the add-ons the app offers new viewers ({ name, url }). Public. */
 router.get('/starter-addons', async (req, res) => {
   const list = (await db.getImportState(STARTER_KEY)) || [];

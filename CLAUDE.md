@@ -77,6 +77,10 @@ folders in `/etc/cleanstream-maintain.conf`, prune, reboot if needed.
   lists TMDB's pictures, `PUT /api/editor/artwork/:id { poster, background }`,
   null = original). Only TMDB picture addresses are accepted; each choice is in
   the decisions log. (The owner chose this over covering artwork automatically.)
+- `GET /api/not-for-children`: ids of films/shows with strong sexual content or
+  nudity in the skip data (nudity medium/high, sex high, not rejected;
+  `listSensitiveArtworkIds`). Children's profiles leave them out of the Nuvio
+  Clean rows.
 - `src/admin/adminPage.js`: the admin page (`/admin`): unconfirmed skips,
   editors, Recent decisions (Undo), Possible scenes to check (hints), Find a
   film (confirm/unconfirm/reject, category, remove fingerprint, timing
