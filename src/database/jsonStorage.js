@@ -228,6 +228,36 @@ function listPending({ limit = 100 } = {}) {
   return out.slice(0, limit);
 }
 
+/** Disputed pending segments (see repository.listDisputed). */
+function listDisputed({ limit = 100, isDisputed }) {
+  const out = [];
+  for (const t of loadIndex().values()) {
+    for (const s of t.segments || []) {
+      if ((s.status || 'pending') === 'pending' && isDisputed(s)) out.push({ imdbId: t.imdbId, title: t.title, segment: s });
+    }
+  }
+  const net = s => (s.votes?.down || 0) - (s.votes?.up || 0);
+  out.sort((a, b) => net(b.segment) - net(a.segment));
+  return out.slice(0, limit);
+}
+
+/** One-time fix (see repository.restoreVoteRejections). */
+function restoreVoteRejections(keep, isDisputed) {
+  let restored = 0;
+  for (const t of loadIndex().values()) {
+    let changed = false;
+    for (const s of t.segments || []) {
+      if (s.status === 'rejected' && !keep.has(s.id) && isDisputed(s)) {
+        s.status = 'pending';
+        changed = true;
+        restored += 1;
+      }
+    }
+    if (changed) saveFilters(t.imdbId, t);
+  }
+  return restored;
+}
+
 // Contributor reputation, keyed by anonymous hash
 const CONTRIBUTORS_FILE = path.join(DATA_DIR, '_contributors.json');
 let contributors = null;
@@ -373,6 +403,8 @@ module.exports = {
   countEpisodeSegments,
   resetVotes,
   listPending,
+  listDisputed,
+  restoreVoteRejections,
   getContributor,
   saveContributor,
   getImportState,

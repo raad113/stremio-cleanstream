@@ -856,15 +856,22 @@ router.put('/filters/:imdbId/metadata', contributeLimiter, express.json({ limit:
 /* Admin (moderation)                                                  */
 /* ------------------------------------------------------------------ */
 
-/** GET /api/admin/pending: unconfirmed skips, newest first, with contributor standing. */
+/**
+ * GET /api/admin/pending: unconfirmed skips with contributor standing. Those viewers
+ * voted "Not a scene" come first (they wait for a decision), then the newest.
+ */
 router.get('/admin/pending', requireAdmin, async (req, res) => {
-  const items = await db.listPending({ limit: Math.min(Number(req.query.limit) || 100, 500) });
+  const limit = Math.min(Number(req.query.limit) || 100, 500);
+  const [disputed, newest] = await Promise.all([db.listDisputed({ limit }), db.listPending({ limit })]);
+  const seen = new Set(disputed.map(item => item.segment.id));
+  const items = [...disputed, ...newest.filter(item => !seen.has(item.segment.id))].slice(0, limit);
   const withStanding = await Promise.all(items.map(async item => {
     const c = await db.getContributor(item.segment.contributorHash);
     return {
       imdbId: item.imdbId,
       title: item.title,
       segment: publicSegment(item.segment),
+      disputed: trust.isDisputed(item.segment),
       contributor: {
         id: (item.segment.contributorHash || '').slice(0, 8) || null,
         approved: c?.approved || 0,

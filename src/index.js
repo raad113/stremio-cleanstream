@@ -534,6 +534,21 @@ async function startServer() {
     console.warn('[Fix] Nudity category fix failed (will retry on next start):', err.message);
   }
 
+  // One-time data fix: votes no longer reject skips. Skips that votes alone rejected
+  // go back to unconfirmed (and to the admin page); the admin's and editors' own
+  // rejections, which are in the decisions log, stay rejected.
+  try {
+    if (!(await db.getImportState('fix.voteRejections.v1'))) {
+      const log = (await db.getImportState('decisions')) || [];
+      const keep = new Set(log.filter(d => d.to === 'rejected').map(d => d.segmentId));
+      const restored = await db.restoreVoteRejections(keep);
+      await db.setImportState('fix.voteRejections.v1', { at: new Date().toISOString(), restored });
+      console.log(`[Fix] ${restored} skip(s) rejected by votes alone are unconfirmed again`);
+    }
+  } catch (err) {
+    console.warn('[Fix] Vote rejection fix failed (will retry on next start):', err.message);
+  }
+
   // Daily VideoSkip / weekly public CleanStream imports (as unconfirmed skips)
   require('./community/dailyImport').startDailyImport();
 

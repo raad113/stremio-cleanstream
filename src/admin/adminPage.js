@@ -100,6 +100,7 @@ const ADMIN_PAGE = `<!DOCTYPE html>
         return '<div class="card" data-id="' + esc(item.imdbId) + '|' + esc(s.id) + '">' +
           '<div class="row"><strong>' + esc(item.title || item.imdbId) + '</strong>' +
           '<a class="meta" target="_blank" rel="noopener" href="https://www.imdb.com/title/' + esc(item.imdbId.split(':')[0]) + '/">' + esc(item.imdbId) + '</a></div>' +
+          (item.disputed ? '<p style="color:var(--bad)">⚠ Viewers said “Not a scene”. Children still skip it until you decide.</p>' : '') +
           '<p>' + fmt(s.startMs) + ' – ' + fmt(s.endMs) + ' (' + Math.round((s.endMs - s.startMs) / 1000) + ' s) · ' + esc(s.category) + ' · ' + esc(s.severity) +
           (s.comment ? ' · “' + esc(s.comment) + '”' : '') + '</p>' +
           '<p class="meta">Votes: 👍 ' + (s.votes?.up || 0) + ' · 👎 ' + (s.votes?.down || 0) +

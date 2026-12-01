@@ -357,6 +357,58 @@ async function listPending({ limit = 100 } = {}) {
   }));
 }
 
+/**
+ * Unconfirmed segments viewers voted "Not a scene" (see trust.isDisputed), most
+ * clearly disputed first, for the admin page. Also any older ones that votes
+ * rejected before votes stopped rejecting (restored by a one-time fix).
+ */
+async function listDisputed({ limit = 100 } = {}) {
+  const { isDisputed, RULES } = require('../community/trust');
+  if (!isPostgresAvailable()) return jsonDb.listDisputed({ limit, isDisputed });
+  const rows = await getClient().segment.findMany({
+    where: { status: 'pending', downvotes: { gte: RULES.REJECT_NET_VOTES } },
+    include: { title: { select: { imdbId: true, title: true } } },
+    take: 2000,
+  });
+  return rows
+    .map(seg => ({
+      imdbId: seg.title.imdbId,
+      title: seg.title.title,
+      segment: {
+        id: seg.id, startMs: seg.startMs, endMs: seg.endMs, category: seg.category,
+        severity: seg.severity, channel: seg.channel, comment: seg.comment,
+        contributorHash: seg.contributorHash, status: seg.status,
+        votes: { up: seg.upvotes, down: seg.downvotes }, addedAt: seg.createdAt,
+      },
+    }))
+    .filter(item => isDisputed(item.segment))
+    .sort((a, b) => (b.segment.votes.down - b.segment.votes.up) - (a.segment.votes.down - a.segment.votes.up))
+    .slice(0, limit);
+}
+
+/**
+ * One-time fix: segments that votes alone rejected (before votes stopped
+ * rejecting) go back to unconfirmed, so they reach the admin page and children's
+ * profiles skip them again. [keep] holds segment ids the admin or an editor
+ * rejected themselves (from the decisions log); those stay rejected.
+ * Returns how many were restored.
+ */
+async function restoreVoteRejections(keep) {
+  const { isDisputed } = require('../community/trust');
+  if (!isPostgresAvailable()) return jsonDb.restoreVoteRejections(keep, isDisputed);
+  const prisma = getClient();
+  const rows = await prisma.segment.findMany({
+    where: { status: 'rejected' },
+    select: { id: true, upvotes: true, downvotes: true },
+  });
+  const ids = rows
+    .filter(r => !keep.has(r.id) && isDisputed({ votes: { up: r.upvotes, down: r.downvotes } }))
+    .map(r => r.id);
+  if (ids.length === 0) return 0;
+  const result = await prisma.segment.updateMany({ where: { id: { in: ids } }, data: { status: 'pending' } });
+  return result.count;
+}
+
 async function getContributor(hash) {
   if (!hash) return null;
   if (!isPostgresAvailable()) return jsonDb.getContributor(hash);
@@ -689,6 +741,8 @@ module.exports = {
   fixNudityCategories,
   resetTitleSegments,
   listPending,
+  listDisputed,
+  restoreVoteRejections,
   getContributor,
   saveContributor,
   getImportState,

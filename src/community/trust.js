@@ -10,8 +10,11 @@
  *  2. A pending skip becomes "approved" when
  *       - a different viewer marks the same scene with closely matching times, or
  *       - viewers confirm it: at least APPROVE_NET_VOTES more confirmations than rejections.
- *  3. Any skip is "rejected" (stops being served) once it has REJECT_NET_VOTES
- *     more rejections than confirmations, or when the admin rejects it.
+ *  3. Votes never remove a skip. One with REJECT_NET_VOTES more rejections than
+ *     confirmations is "disputed": a confirmed one goes back to unconfirmed, and
+ *     it waits on the admin page for the admin or an editor to decide. Until
+ *     then children's profiles keep skipping it (adults are no longer asked).
+ *     Only the admin or an editor rejects a skip.
  *  4. Contributors earn trust when their skips are approved and lose it when
  *     they are rejected. Trusted contributors' skips apply straight away;
  *     repeat offenders are blocked automatically.
@@ -123,9 +126,26 @@ function statusAfterVotes(segment) {
   // (a button instead of an automatic skip) and to the moderation list, rather
   // than disappearing: it may only be wrong for some copies of the film.
   if (current === 'approved' && -net >= RULES.REJECT_NET_VOTES) return 'pending';
-  if (current === 'pending' && -net >= RULES.REJECT_NET_VOTES) return 'rejected';
+  // Votes alone never reject: a disputed skip stays unconfirmed (children's
+  // profiles keep skipping it) until the admin or an editor decides
   if (current === 'pending' && net >= RULES.APPROVE_NET_VOTES) return 'approved';
   return null;
+}
+
+/** Viewers clearly said "Not a scene": REJECT_NET_VOTES more rejections than confirmations. */
+function isDisputed(segment) {
+  const votes = segment.votes || { up: 0, down: 0 };
+  return (votes.down || 0) - (votes.up || 0) >= RULES.REJECT_NET_VOTES;
+}
+
+/**
+ * Whether children's profiles skip an unconfirmed skip by themselves. Imported
+ * scenes (no contributor) do. A viewer's own mark needs a second viewer, an
+ * editor or the admin first, so one person can't cut up films for every child.
+ * (Trusted contributors' and editors' marks are confirmed straight away.)
+ */
+function countsForChildren(segment) {
+  return !segment.contributorHash;
 }
 
 /**
@@ -150,5 +170,7 @@ module.exports = {
   checkLimits,
   decideNewStatus,
   statusAfterVotes,
+  isDisputed,
+  countsForChildren,
   contributorAfterDecision,
 };

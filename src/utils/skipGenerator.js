@@ -5,16 +5,9 @@
 
 const db = require('../database');
 const { CATEGORIES } = require('./mcf');
-const { statusOf } = require('../community/trust');
-
-// A segment is hidden once the community has clearly rejected it:
-// at least this many more downvotes than upvotes.
-const DISPUTED_VOTE_MARGIN = 3;
-
-function isDisputed(segment) {
-  const votes = segment.votes || { up: 0, down: 0 };
-  return (votes.down || 0) - (votes.up || 0) >= DISPUTED_VOTE_MARGIN;
-}
+// isDisputed: viewers clearly said "Not a scene" (see community/trust). Such a skip is
+// not among the confirmed ones, and is flagged in the unconfirmed list for the admin
+const { statusOf, isDisputed, countsForChildren } = require('../community/trust');
 
 // Severity level ordering for comparison
 const SEVERITY_LEVELS = {
@@ -122,7 +115,8 @@ async function generatePendingSkips(imdbId, userConfig = {}, { requesterHash = n
   const filterData = await db.getFilters(imdbId);
   if (!filterData || !filterData.segments) return [];
   return filterData.segments
-    .filter(seg => statusOf(seg) === 'pending' && !isDisputed(seg))
+    // Disputed ones are still sent: children's profiles keep skipping them until decided
+    .filter(seg => statusOf(seg) === 'pending')
     .filter(seg => !requesterHash || seg.contributorHash !== requesterHash)
     .filter(seg => meetsFilterLevel(seg.severity, userConfig[seg.category]))
     .sort((a, b) => a.startMs - b.startMs)
@@ -139,6 +133,11 @@ async function generatePendingSkips(imdbId, userConfig = {}, { requesterHash = n
       durationMs: seg.durationMs || null,
       description: seg.comment || generateDescription(seg.category, seg.severity),
       votes: seg.votes || { up: 0, down: 0 },
+      // Viewers said "Not a scene": the app no longer asks adults about it
+      disputed: isDisputed(seg),
+      // Skipped by children's profiles straight away (imported); a viewer's mark waits
+      // for a second viewer or an editor. Older apps ignore this and skip all.
+      forChildren: countsForChildren(seg),
     }));
 }
 

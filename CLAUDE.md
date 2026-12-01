@@ -74,6 +74,14 @@ folders in `/etc/cleanstream-maintain.conf`, prune, reboot if needed.
 
 - All imported scenes start unconfirmed. Children's profiles in the app skip
   unconfirmed scenes too; adults see a card.
+- Votes never remove a scene. Three more "Not a scene" votes than
+  confirmations make it "disputed": it is listed first on the admin page,
+  adults are no longer asked about it, and children's profiles keep skipping
+  it until the admin or an editor decides (December 2026; `fix.voteRejections.v1`
+  restored scenes that votes alone had rejected before).
+- Children's profiles skip imported unconfirmed scenes straight away, but a
+  viewer's own unconfirmed mark only once a second viewer agrees or an editor
+  confirms it (`forChildren` in the unconfirmed list; `trust.countsForChildren`).
 - Two independent viewers agreeing confirm a scene. An editor's decision
   applies straight away, and every decision is logged and can be undone.
 - Confirming a scene saves the confirming copy's fingerprint with the times it

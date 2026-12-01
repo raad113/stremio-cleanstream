@@ -202,7 +202,9 @@ test('trust rules: votes confirm or reject, and repeat offenders are blocked', (
   assert.strictEqual(trust.statusAfterVotes({ status: 'pending', votes: { up: 2, down: 0 } }), 'approved');
   // A confirmed skip reported wrong goes back to unconfirmed; an unconfirmed one is rejected
   assert.strictEqual(trust.statusAfterVotes({ status: 'approved', votes: { up: 0, down: 3 } }), 'pending');
-  assert.strictEqual(trust.statusAfterVotes({ status: 'pending', votes: { up: 0, down: 3 } }), 'rejected');
+  // Votes alone never reject: a disputed skip stays unconfirmed for the admin to decide
+  assert.strictEqual(trust.statusAfterVotes({ status: 'pending', votes: { up: 0, down: 3 } }), null);
+  assert.strictEqual(trust.statusAfterVotes({ status: 'pending', votes: { up: 0, down: 9 } }), null);
   assert.strictEqual(trust.statusAfterVotes({ status: 'pending', votes: { up: 1, down: 1 } }), null);
 
   let c = null;
@@ -334,4 +336,14 @@ test('JSON storage: a title can be reset to new skips (Reset to source)', () => 
   assert.strictEqual(segs[0].comment, 'male rear nudity');
   assert.strictEqual(segs[0].status, 'pending');
   assert.ok(!segs[0].refId);
+});
+
+test('disputed skips and which unconfirmed skips children skip', () => {
+  const trust = require('../src/community/trust');
+  assert.strictEqual(trust.isDisputed({ votes: { up: 0, down: 3 } }), true);
+  assert.strictEqual(trust.isDisputed({ votes: { up: 1, down: 3 } }), false);
+  assert.strictEqual(trust.isDisputed({}), false);
+  // Imported scenes count for children; a viewer's own mark waits for a second viewer or an editor
+  assert.strictEqual(trust.countsForChildren({ contributor: 'videoskip' }), true);
+  assert.strictEqual(trust.countsForChildren({ contributorHash: 'abc123' }), false);
 });
