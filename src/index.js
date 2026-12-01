@@ -131,7 +131,8 @@ const { getDigitalRelease, digitalTagText } = require('./utils/digitalRelease');
 // Badge texts the catalogs produce; anything else gets the default text, so random
 // query strings cannot make the server draw endless new posters
 const POSTER_DETAIL = /^(\d{1,5} (skip|skips|episode ready|episodes ready)|Family-friendly skips)$/;
-const POSTER_RENDERS_PER_MINUTE = 120;
+// A home screen asks for a few hundred posters at once (several rows of up to 100)
+const POSTER_RENDERS_PER_MINUTE = 400;
 const posterRenders = new Map();
 setInterval(() => posterRenders.clear(), 60 * 1000).unref();
 
@@ -153,7 +154,12 @@ app.get('/poster/:imdbId.jpg', async (req, res) => {
     if (!isPosterCached(imdbId, { detail, title, digitalTag, band })) {
       const count = (posterRenders.get(req.ip) || 0) + 1;
       posterRenders.set(req.ip, count);
-      if (count > POSTER_RENDERS_PER_MINUTE) return res.status(429).end();
+      if (count > POSTER_RENDERS_PER_MINUTE) {
+        // Over the limit: the plain poster instead of nothing (a refusal left the TV
+        // showing blank cards). Not cached long, so the badged one comes next time.
+        res.setHeader('Cache-Control', 'no-store');
+        return res.redirect(302, `https://images.metahub.space/poster/medium/${imdbId}/img`);
+      }
     }
     const jpeg = await getBadgedPoster(imdbId, { detail, title, digitalTag, band });
     res.setHeader('Content-Type', 'image/jpeg');
