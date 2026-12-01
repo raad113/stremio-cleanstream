@@ -40,6 +40,7 @@ module.exports = {
   saveTimingRef: repository.saveTimingRef,
   listPending: repository.listPending,
   listDisputed: repository.listDisputed,
+  listMarkedTitles: repository.listMarkedTitles,
   restoreVoteRejections: repository.restoreVoteRejections,
   getContributor: repository.getContributor,
   saveContributor: repository.saveContributor,

@@ -365,6 +365,15 @@ function listTitles({ limit = 100, offset = 0, sortBy = 'recent', type } = {}) {
   return titles.slice(offset, offset + limit).map(summarize);
 }
 
+/** See repository.listMarkedTitles. */
+function listMarkedTitles({ limit = 100, offset = 0, type } = {}) {
+  const waiting = t => (t.segments || []).filter(s => (s.status || 'pending') === 'pending' && s.contributorHash).length;
+  let titles = [...loadIndex().values()].filter(t => waiting(t) > 0);
+  if (type) titles = titles.filter(t => (t.type || 'movie') === type);
+  titles.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+  return titles.slice(offset, offset + limit).map(t => ({ ...summarize(t), segmentCount: waiting(t) }));
+}
+
 function searchTitles(query) {
   const q = String(query || '').toLowerCase();
   return [...loadIndex().values()]
@@ -404,6 +413,7 @@ module.exports = {
   resetVotes,
   listPending,
   listDisputed,
+  listMarkedTitles,
   restoreVoteRejections,
   getContributor,
   saveContributor,

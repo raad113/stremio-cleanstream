@@ -347,3 +347,17 @@ test('disputed skips and which unconfirmed skips children skip', () => {
   assert.strictEqual(trust.countsForChildren({ contributor: 'videoskip' }), true);
   assert.strictEqual(trust.countsForChildren({ contributorHash: 'abc123' }), false);
 });
+
+test('"Marked, not confirmed yet" lists films with viewers\' unconfirmed marks only', () => {
+  const marked = 'tt7700001';
+  const imported = 'tt7700002';
+  const confirmed = 'tt7700003';
+  jsonDb.addSegment(marked, { startMs: 1000, endMs: 4000, category: 'sex', severity: 'low', channel: 'both', status: 'pending', contributorHash: 'viewer1' });
+  jsonDb.addSegment(imported, { startMs: 1000, endMs: 4000, category: 'sex', severity: 'low', channel: 'both', status: 'pending' });
+  jsonDb.addSegment(confirmed, { startMs: 1000, endMs: 4000, category: 'sex', severity: 'low', channel: 'both', status: 'approved', contributorHash: 'viewer2' });
+  const ids = jsonDb.listMarkedTitles({}).map(t => t.imdbId);
+  assert.ok(ids.includes(marked));
+  assert.ok(!ids.includes(imported)); // imported data waits too, but nobody marked it
+  assert.ok(!ids.includes(confirmed));
+  assert.strictEqual(jsonDb.listMarkedTitles({}).find(t => t.imdbId === marked).segmentCount, 1);
+});

@@ -662,6 +662,26 @@ async function listTitles(options = {}) {
 }
 
 /**
+ * Titles with viewers' marks that nobody has confirmed yet (not imported data),
+ * the most recently changed first: the "Marked, not confirmed yet" row.
+ * segmentCount is the number of those marks.
+ */
+async function listMarkedTitles({ limit = 100, offset = 0, type } = {}) {
+  if (!isPostgresAvailable()) return jsonDb.listMarkedTitles({ limit, offset, type });
+  const waiting = { status: 'pending', contributorHash: { not: null } };
+  const titles = await getClient().title.findMany({
+    where: { segments: { some: waiting }, ...(type ? { type } : {}) },
+    take: limit,
+    skip: offset,
+    orderBy: { updatedAt: 'desc' },
+    include: { _count: { select: { segments: { where: waiting } } } },
+  });
+  return titles.map(t => ({
+    imdbId: t.imdbId, title: t.title, year: t.year, type: t.type, segmentCount: t._count.segments,
+  }));
+}
+
+/**
  * Search titles
  */
 async function searchTitles(query) {
@@ -742,6 +762,7 @@ module.exports = {
   resetTitleSegments,
   listPending,
   listDisputed,
+  listMarkedTitles,
   restoreVoteRejections,
   getContributor,
   saveContributor,

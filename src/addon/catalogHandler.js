@@ -144,6 +144,26 @@ async function catalogHandler({ type, id, extra }) {
 
     if (type !== 'movie') return { metas: [] };
 
+    // Viewers marked scenes in these films, but nobody has confirmed them yet
+    if (id === 'cleanstream-marked') {
+      const titles = await db.listMarkedTitles({ limit: PAGE_SIZE, offset: skip, type: 'movie' });
+      return {
+        metas: titles.map(t => ({
+          id: t.imdbId,
+          type: 'movie',
+          name: t.title || t.imdbId,
+          // No CleanStream band: these films are not filtered yet
+          poster: posterUrl(t.imdbId, '', t.title, { band: false }),
+          posterShape: 'poster',
+          description: `CleanStream: ${plural(t.segmentCount || 0, 'scene')} marked by viewers, not confirmed yet. ` +
+            'Watch with care: they may not be skipped.',
+          year: t.year,
+          releaseInfo: t.year ? String(t.year) : undefined,
+        })),
+        cacheMaxAge: 600,
+      };
+    }
+
     if (id === 'cleanstream-digital') {
       return { metas: await digitalReleaseMetas(skip), cacheMaxAge: 3600 };
     }

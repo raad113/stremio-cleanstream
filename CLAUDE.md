@@ -55,6 +55,12 @@ folders in `/etc/cleanstream-maintain.conf`, prune, reboot if needed.
     `/api/admin/...` (`Authorization: Bearer <ADMIN_TOKEN>`): decisions log
     with undo, title view, reset to source, corrections, hints, reports,
     editors.
+- Rows (add-on catalogs, `src/addon/catalogHandler.js`; the collection in
+  `src/collection/buildCollection.js`): "CleanStream Ready" / "Recently Added
+  Skips" / TV shows list only titles with at least one confirmed scene (a title
+  with only unconfirmed ones would play unfiltered). "Marked, not confirmed
+  yet" (`cleanstream-marked`) lists films with viewers' unconfirmed marks (not
+  imported data), newest change first, without the CleanStream band.
 - `src/admin/adminPage.js`: the admin page (`/admin`): unconfirmed skips,
   editors, Recent decisions (Undo), Possible scenes to check (hints), Find a
   film (confirm/unconfirm/reject, category, remove fingerprint, timing
