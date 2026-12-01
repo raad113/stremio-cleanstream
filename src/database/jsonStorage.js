@@ -385,6 +385,15 @@ function listUnconfirmedTitles({ limit = 100, offset = 0, type } = {}) {
   return titles.slice(offset, offset + limit).map(t => ({ ...summarize(t), segmentCount: waiting(t) }));
 }
 
+/** See repository.listSensitiveArtworkIds. */
+function listSensitiveArtworkIds() {
+  const strong = s => (s.status || 'pending') !== 'rejected' &&
+    ((s.category === 'nudity' && (s.severity === 'medium' || s.severity === 'high')) ||
+      (s.category === 'sex' && s.severity === 'high'));
+  const ids = [...loadIndex().values()].filter(t => (t.segments || []).some(strong)).map(t => t.imdbId.split(':')[0]);
+  return [...new Set(ids)];
+}
+
 /** See repository.listMarkedTitles. */
 function listMarkedTitles({ limit = 100, offset = 0, type } = {}) {
   const waiting = t => (t.segments || []).filter(s => (s.status || 'pending') === 'pending' && s.contributorHash).length;
@@ -434,6 +443,7 @@ module.exports = {
   listPending,
   listDisputed,
   listMarkedTitles,
+  listSensitiveArtworkIds,
   listUnconfirmedTitles,
   listUnnamedTitles,
   restoreVoteRejections,

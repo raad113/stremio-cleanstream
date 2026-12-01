@@ -72,6 +72,9 @@ folders in `/etc/cleanstream-maintain.conf`, prune, reboot if needed.
   app offers once on a TV's first start (admin page "Starter add-ons"). Only
   plain addresses are accepted (no settings or keys in the path, no query), and
   they are checked again when served, so the owner's keys are never shared.
+- `GET /api/sensitive-artwork`: ids of films/shows with strong sexual content
+  or nudity in the skip data (nudity medium/high, sex high, not rejected); the
+  app covers their posters and backdrops.
 - `src/admin/adminPage.js`: the admin page (`/admin`): unconfirmed skips,
   editors, Recent decisions (Undo), Possible scenes to check (hints), Find a
   film (confirm/unconfirm/reject, category, remove fingerprint, timing

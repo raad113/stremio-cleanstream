@@ -435,3 +435,15 @@ test('new digital releases: newest digital release first, undated ones after', (
   ]);
   assert.deepStrictEqual(sorted.map(m => m.imdbId), ['brandNew', 'middle', 'popularOld', 'undated']);
 });
+
+test('sensitive artwork: films with strong sexual content or nudity, shows by their id', () => {
+  jsonDb.addSegment('tt7700031', { startMs: 1000, endMs: 4000, category: 'sex', severity: 'high', channel: 'both', status: 'pending' });
+  jsonDb.addSegment('tt7700032', { startMs: 1000, endMs: 4000, category: 'sex', severity: 'low', channel: 'both', status: 'pending' });
+  jsonDb.addSegment('tt7700033:1:2', { startMs: 1000, endMs: 4000, category: 'nudity', severity: 'medium', channel: 'both', status: 'approved' });
+  jsonDb.addSegment('tt7700034', { startMs: 1000, endMs: 4000, category: 'nudity', severity: 'high', channel: 'both', status: 'rejected' });
+  const ids = jsonDb.listSensitiveArtworkIds();
+  assert.ok(ids.includes('tt7700031'));
+  assert.ok(!ids.includes('tt7700032')); // kissing only
+  assert.ok(ids.includes('tt7700033')); // the show, from its episode
+  assert.ok(!ids.includes('tt7700034')); // rejected
+});

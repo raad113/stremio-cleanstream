@@ -1196,6 +1196,21 @@ router.delete('/admin/reports', requireAdmin, async (req, res) => {
 const STARTER_KEY = 'starterAddons';
 const starter = require('../community/starterAddons');
 
+/**
+ * GET /api/sensitive-artwork: IMDb ids of films and shows whose posters and
+ * backdrops the app covers, because the skip data has strong sexual content or
+ * nudity in them (see repository.listSensitiveArtworkIds).
+ */
+router.get('/sensitive-artwork', async (req, res) => {
+  try {
+    const ids = await db.listSensitiveArtworkIds();
+    res.set('Cache-Control', 'public, max-age=3600');
+    res.json({ ids });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to list titles' });
+  }
+});
+
 /** GET /api/starter-addons: the add-ons the app offers new viewers ({ name, url }). Public. */
 router.get('/starter-addons', async (req, res) => {
   const list = (await db.getImportState(STARTER_KEY)) || [];

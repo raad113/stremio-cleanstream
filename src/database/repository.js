@@ -703,6 +703,28 @@ async function listUnconfirmedTitles({ limit = 100, offset = 0, type } = {}) {
   }));
 }
 
+/**
+ * Films and shows (IMDb ids, episodes reduced to their show) with strong sexual
+ * content or nudity in the skip data: nudity of medium or high severity, or a
+ * high-severity sex scene, not rejected. Their posters and backdrops often show
+ * it too, so the app covers that artwork.
+ */
+async function listSensitiveArtworkIds() {
+  if (!isPostgresAvailable()) return jsonDb.listSensitiveArtworkIds();
+  const rows = await getClient().segment.findMany({
+    where: {
+      status: { not: 'rejected' },
+      OR: [
+        { category: 'nudity', severity: { in: ['medium', 'high'] } },
+        { category: 'sex', severity: 'high' },
+      ],
+    },
+    select: { titleId: true, title: { select: { imdbId: true } } },
+    distinct: ['titleId'],
+  });
+  return [...new Set(rows.map(r => r.title.imdbId.split(':')[0]))];
+}
+
 /** Ids of titles that have no name (created by a viewer's mark), newest first. */
 async function listUnnamedTitles({ limit = 300 } = {}) {
   if (!isPostgresAvailable()) return jsonDb.listUnnamedTitles({ limit });
@@ -797,6 +819,7 @@ module.exports = {
   listPending,
   listDisputed,
   listMarkedTitles,
+  listSensitiveArtworkIds,
   listUnconfirmedTitles,
   listUnnamedTitles,
   restoreVoteRejections,
