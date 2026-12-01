@@ -12,13 +12,21 @@ const BASE_URL = () => process.env.CLEANSTREAM_BASE_URL || `http://localhost:${p
 const PAGE_SIZE = 100;
 
 /**
- * URL of the badged poster served by this addon.
+ * The poster address the rows give. The app draws the Nuvio Clean shield and tags
+ * on posters itself, so the rows give the plain poster from metahub (a fast public
+ * image service), which the TV loads directly. Drawing a badged poster on this
+ * server for every card was slow: a home screen asks for hundreds at once and many
+ * cards stayed blank. The badged version is still served at /poster/ for other
+ * clients (set BADGED_POSTERS=1 to give it in the rows again).
  */
 function posterUrl(imdbId, detail, title, { band = true } = {}) {
-  const params = new URLSearchParams({ d: detail });
-  if (title) params.set('t', title);
-  if (!band) params.set('band', '0');
-  return `${BASE_URL()}/poster/${imdbId}.jpg?${params}`;
+  if (process.env.BADGED_POSTERS === '1') {
+    const params = new URLSearchParams({ d: detail });
+    if (title) params.set('t', title);
+    if (!band) params.set('band', '0');
+    return `${BASE_URL()}/poster/${imdbId}.jpg?${params}`;
+  }
+  return `https://images.metahub.space/poster/medium/${imdbId}/img`;
 }
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;

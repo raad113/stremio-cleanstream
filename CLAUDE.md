@@ -63,6 +63,9 @@ folders in `/etc/cleanstream-maintain.conf`, prune, reboot if needed.
   imported data), newest change first, without the CleanStream band. "Not confirmed
   yet" (`cleanstream-unconfirmed`) lists films none of whose scenes is
   confirmed (imported or marked), newest change first, also without the band.
+- Row posters are plain metahub addresses (the app draws its own shield and
+  tags); the badged `/poster/` images are only given with `BADGED_POSTERS=1`
+  (drawing hundreds of them per home screen made cards stay blank).
 - `src/utils/titleInfo.js`: a title first created by a viewer's mark (the app
   sends only the IMDb id) gets its name and year looked up, on TMDB when
   `TMDB_API_KEY` is set, else on Cinemeta. Episodes are named "Show - S1E2".
