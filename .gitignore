@@ -42,3 +42,7 @@ Thumbs.db
 
 scripts/scrape-*.js
 scripts/import-*.js
+
+# Database backups (never commit)
+cleanstream_backup.sql
+*.sql.gz
