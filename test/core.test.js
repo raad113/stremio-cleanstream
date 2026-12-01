@@ -424,3 +424,14 @@ test('"Not confirmed yet" lists films with no confirmed scene, imported ones too
   assert.ok(ids.includes(imported));
   assert.ok(!ids.includes(mixed)); // has a confirmed scene: in the other rows already
 });
+
+test('new digital releases: newest digital release first, undated ones after', () => {
+  const { sortByDigitalDate } = require('../src/utils/digitalRelease');
+  const sorted = sortByDigitalDate([
+    { imdbId: 'popularOld', digitalDate: '2026-11-01' },
+    { imdbId: 'undated', digitalDate: null },
+    { imdbId: 'brandNew', digitalDate: '2026-11-28' },
+    { imdbId: 'middle', digitalDate: '2026-11-15' },
+  ]);
+  assert.deepStrictEqual(sorted.map(m => m.imdbId), ['brandNew', 'middle', 'popularOld', 'undated']);
+});

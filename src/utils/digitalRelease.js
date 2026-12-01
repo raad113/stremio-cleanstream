@@ -111,15 +111,36 @@ function getDigitalRelease(imdbId) {
 }
 
 /**
- * Movies released digitally in the last `days` days, most popular first.
- * @returns {Promise<Array<{imdbId, title, year, date, overview}>>}
+ * Newest digital release first. Films without a known digital date go after
+ * the dated ones, in the order given (TMDB popularity). Exported for tests.
  */
-function newDigitalReleases({ page = 1, days = 60 } = {}) {
+function sortByDigitalDate(movies) {
+  return movies
+    .map((movie, index) => ({ movie, index }))
+    .sort((a, b) => {
+      const da = a.movie.digitalDate || '';
+      const db = b.movie.digitalDate || '';
+      if (da !== db) return db.localeCompare(da);
+      return a.index - b.index;
+    })
+    .map(({ movie }) => movie);
+}
+
+const DIGITAL_PAGE_SIZE = 20;
+const DIGITAL_CANDIDATE_PAGES = 5; // the 100 most watched films out on digital lately
+
+/**
+ * The films that came out on digital in the last `days` days, newest first, worked
+ * out once a day. TMDB's own list can only be sorted by popularity, so a film out
+ * for a month came before one out three days ago: here each film's digital date in
+ * the region is looked up and the list is sorted by it.
+ */
+function digitalReleaseList(days) {
   const today = new Date();
   const from = new Date(today - days * DAY_MS);
-  const key = `new:${page}:${days}:${today.toISOString().slice(0, 10)}`;
+  const key = `newlist:${days}:${today.toISOString().slice(0, 10)}`;
   return cached(key, async () => {
-    const data = await tmdb('/discover/movie', {
+    const pages = await Promise.all(Array.from({ length: DIGITAL_CANDIDATE_PAGES }, (_, i) => tmdb('/discover/movie', {
       with_release_type: '4',
       region: REGION,
       'release_date.gte': from.toISOString().slice(0, 10),
@@ -127,17 +148,39 @@ function newDigitalReleases({ page = 1, days = 60 } = {}) {
       sort_by: 'popularity.desc',
       include_adult: 'false',
       'vote_count.gte': '20',
-      page: String(page),
-    });
-    const movies = (data && data.results) || [];
-    const withIds = await Promise.all(movies.map(async m => ({
-      imdbId: await imdbIdForTmdb(m.id),
-      title: m.title,
-      year: m.release_date ? Number(m.release_date.slice(0, 4)) : undefined,
-      overview: m.overview,
+      page: String(i + 1),
     })));
-    return withIds.filter(m => m.imdbId);
+    const seen = new Set();
+    const candidates = pages.flatMap(data => (data && data.results) || []).filter(m => !seen.has(m.id) && seen.add(m.id));
+    const movies = [];
+    // A few at a time, to stay well inside TMDB's request limits
+    for (let i = 0; i < candidates.length; i += 10) {
+      const batch = await Promise.all(candidates.slice(i, i + 10).map(async m => {
+        const imdbId = await imdbIdForTmdb(m.id);
+        if (!imdbId) return null;
+        const info = await getDigitalRelease(imdbId);
+        return {
+          imdbId,
+          title: m.title,
+          year: m.release_date ? Number(m.release_date.slice(0, 4)) : undefined,
+          overview: m.overview,
+          digitalDate: info && info.status === 'digital' ? info.date : null,
+        };
+      }));
+      movies.push(...batch.filter(Boolean));
+    }
+    return sortByDigitalDate(movies);
   }).then(list => list || []);
+}
+
+/**
+ * One page (20 films) of the films that came out on digital in the last `days`
+ * days, newest digital release first.
+ * @returns {Promise<Array<{imdbId, title, year, overview, digitalDate}>>}
+ */
+async function newDigitalReleases({ page = 1, days = 60 } = {}) {
+  const list = await digitalReleaseList(days);
+  return list.slice((page - 1) * DIGITAL_PAGE_SIZE, page * DIGITAL_PAGE_SIZE);
 }
 
 /**
@@ -227,4 +270,4 @@ function digitalTagText(info, now = new Date()) {
   return null;
 }
 
-module.exports = { imdbIdForTmdbShow, getMovieUpcoming, getShowUpcoming, movieUpcomingFromReleases, getDigitalRelease, newDigitalReleases, digitalStatusFromReleases, digitalTagText, tmdb, cached, imdbIdForTmdb };
+module.exports = { sortByDigitalDate, imdbIdForTmdbShow, getMovieUpcoming, getShowUpcoming, movieUpcomingFromReleases, getDigitalRelease, newDigitalReleases, digitalStatusFromReleases, digitalTagText, tmdb, cached, imdbIdForTmdb };
