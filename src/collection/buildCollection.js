@@ -149,7 +149,12 @@ function buildCollection() {
       [6252074, 'Wes Anderson'], [6241387, 'M. Night Shyamalan'], [6241345, 'Danny Boyle'],
       [6241522, 'Coen Brothers'], [6241405, 'Stanley Kubrick'], [24183553, 'Martin Scorsese'],
       [6241367, 'Oliver Stone'], [6241445, 'Quentin Tarantino'],
-    ].map(([id, name]) => folder(name, '🎬', [trakt(id, `Director: ${name}`)]))),
+    // personName: the director whose photo becomes the folder's picture (see withPeoplePhotos)
+    ].map(([id, name]) => ({
+      ...folder(name, '🎬', [trakt(id, `Director: ${name}`)]),
+      tileShape: 'POSTER',
+      personName: name === 'Coen Brothers' ? 'Joel Coen' : name,
+    }))),
 
     collection('Genres', [
       folder('Action', '💥', [ranked(4973644, '100 Best Action Movies')]),
@@ -172,4 +177,30 @@ function buildCollection() {
   ];
 }
 
-module.exports = { buildCollection, ADDON_ID };
+/**
+ * Folders that stand for a person (directors) get that person's photo from TMDB as
+ * their picture, instead of the same clapperboard on every tile. Looked up once and
+ * kept; without a TMDB key the folders keep their emoji.
+ */
+const { tmdb, cached } = require('../utils/digitalRelease');
+
+function personPhoto(name) {
+  return cached(`person:${name}`, async () => {
+    const found = await tmdb('/search/person', { query: name });
+    const person = found && (found.results || []).find(p => p.profile_path);
+    return person ? `https://image.tmdb.org/t/p/w342${person.profile_path}` : null;
+  });
+}
+
+async function withPeoplePhotos(collections) {
+  await Promise.all(collections.flatMap(c => c.folders).map(async f => {
+    if (!f.personName) return;
+    const photo = await personPhoto(f.personName).catch(() => null);
+    if (photo) f.coverImageUrl = photo;
+    delete f.personName;
+  }));
+  collections.forEach(c => c.folders.forEach(f => { delete f.personName; }));
+  return collections;
+}
+
+module.exports = { withPeoplePhotos, buildCollection, ADDON_ID };

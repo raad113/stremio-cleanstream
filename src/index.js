@@ -116,10 +116,10 @@ app.get('/admin', (req, res) => {
 /**
  * Ready-made Nuvio collection (Settings > Collections > Import > URL).
  */
-const { buildCollection } = require('./collection/buildCollection');
-app.get('/collection.json', (req, res) => {
+const { buildCollection, withPeoplePhotos } = require('./collection/buildCollection');
+app.get('/collection.json', async (req, res) => {
   res.setHeader('Cache-Control', 'public, max-age=3600');
-  res.json(buildCollection());
+  res.json(await withPeoplePhotos(buildCollection()).catch(() => buildCollection()));
 });
 
 /**
