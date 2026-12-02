@@ -551,6 +551,20 @@ async function startServer() {
     .then(filled => { if (filled) console.log(`[Titles] Filled in the names of ${filled} title(s)`); })
     .catch(err => console.warn('[Titles] Name lookup failed:', err.message));
 
+  // Films with strong sexual content: check on TMDB which are erotic (hidden from
+  // children's rows), all of them over the first minutes, then new ones every hour
+  {
+    const childrenFilter = require('./community/childrenFilter');
+    const run = () => childrenFilter.checkNewTitles(db)
+      .then(n => { if (n) console.log(`[Children] Checked ${n} film(s) on TMDB`); })
+      .catch(err => console.warn('[Children] Check failed:', err.message));
+    let rounds = 0;
+    const early = setInterval(() => { run(); if (++rounds >= 10) clearInterval(early); }, 60 * 1000);
+    early.unref();
+    setInterval(run, 60 * 60 * 1000).unref();
+    run();
+  }
+
   // Daily VideoSkip / weekly public CleanStream imports (as unconfirmed skips)
   require('./community/dailyImport').startDailyImport();
 

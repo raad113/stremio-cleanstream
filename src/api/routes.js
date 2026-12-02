@@ -1251,19 +1251,37 @@ router.put('/editor/artwork/:imdbId', voteLimiter, express.json({ limit: '2kb' }
 });
 
 /**
- * GET /api/not-for-children: IMDb ids of films and shows with strong sexual content
- * or nudity in the skip data (see repository.listSensitiveArtworkIds). On children's
- * profiles the app leaves them out of the Nuvio Clean rows: skipping scenes doesn't
- * make such a film suitable for children.
+ * GET /api/not-for-children: IMDb ids children's profiles leave out of the Nuvio
+ * Clean rows: films with strong sexual content that TMDB tags as erotic, plus the
+ * editors' choices (src/community/childrenFilter.js).
  */
+const childrenFilter = require('../community/childrenFilter');
 router.get('/not-for-children', async (req, res) => {
   try {
-    const ids = await db.listSensitiveArtworkIds();
-    res.set('Cache-Control', 'public, max-age=3600');
+    const ids = await childrenFilter.notForChildren(db);
+    childrenFilter.checkNewTitles(db).catch(() => {}); // newly flagged films, in the background
+    res.set('Cache-Control', 'public, max-age=600');
     res.json({ ids });
   } catch (err) {
     res.status(500).json({ error: 'Failed to list titles' });
   }
+});
+
+/**
+ * PUT /api/editor/children/:imdbId { choice: "hide" | "show" | null }: an editor
+ * decides whether children's profiles see a film in the rows (null = automatic).
+ */
+router.put('/editor/children/:imdbId', voteLimiter, express.json({ limit: '1kb' }), async (req, res) => {
+  const editor = await editorFor(req);
+  if (!editor) return res.status(403).json({ error: 'Editor key required' });
+  const imdbId = String(req.params.imdbId).split(':')[0];
+  if (!/^tt\d+$/.test(imdbId)) return res.status(400).json({ error: 'Invalid id' });
+  const choice = req.body && req.body.choice;
+  if (![null, 'hide', 'show'].includes(choice ?? null)) return res.status(400).json({ error: 'Invalid choice' });
+  const item = await childrenFilter.setChoice(db, imdbId, choice ?? null, editor.name);
+  const label = choice === 'hide' ? 'not for children' : choice === 'show' ? 'fine for children' : 'children: automatic';
+  await logDecision(imdbId, { id: '-', startMs: 0, endMs: 0, category: 'children' }, 'automatic', label, `editor:${editor.name}`);
+  res.json({ item });
 });
 
 /** GET /api/starter-addons: the add-ons the app offers new viewers ({ name, url }). Public. */
