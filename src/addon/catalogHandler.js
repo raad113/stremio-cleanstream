@@ -6,6 +6,10 @@
 
 const db = require('../database');
 const editing = require('../community/editing');
+
+// The CleanStream rows change when an editor confirms, finishes or hides a film: TVs
+// must not keep an old copy (the owner saw a film stay after "still marking")
+const ROWS_CACHE_SECONDS = 0;
 const { newDigitalReleases } = require('../utils/digitalRelease');
 const { discover } = require('../utils/tmdbDiscover');
 
@@ -158,7 +162,7 @@ async function catalogHandlerInner({ type, id, extra }) {
         const q = search.toLowerCase();
         shows = shows.filter(s => String(s.title || s.imdbId).toLowerCase().includes(q));
       }
-      return { metas: shows.slice(skip, skip + PAGE_SIZE).map(showMeta), cacheMaxAge: 600 };
+      return { metas: shows.slice(skip, skip + PAGE_SIZE).map(showMeta), cacheMaxAge: ROWS_CACHE_SECONDS };
     }
 
     if (type !== 'movie') return { metas: [] };
@@ -179,7 +183,7 @@ async function catalogHandlerInner({ type, id, extra }) {
           year: t.year,
           releaseInfo: t.year ? String(t.year) : undefined,
         })),
-        cacheMaxAge: 600,
+        cacheMaxAge: ROWS_CACHE_SECONDS,
       };
     }
 
@@ -199,7 +203,7 @@ async function catalogHandlerInner({ type, id, extra }) {
           year: t.year,
           releaseInfo: t.year ? String(t.year) : undefined,
         })),
-        cacheMaxAge: 600,
+        cacheMaxAge: ROWS_CACHE_SECONDS,
       };
     }
 
@@ -215,7 +219,7 @@ async function catalogHandlerInner({ type, id, extra }) {
 
     // Films an editor is still marking are left out until finished
     const shown = editing.withoutEditing(titles, await editing.editingIds(db));
-    return { metas: shown.map(movieMeta), cacheMaxAge: 600 };
+    return { metas: shown.map(movieMeta), cacheMaxAge: ROWS_CACHE_SECONDS };
   } catch (error) {
     console.error('[CleanStream] Catalog error:', error);
     return { metas: [] };
