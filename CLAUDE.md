@@ -89,6 +89,11 @@ folders in `/etc/cleanstream-maintain.conf`, prune, reboot if needed.
   yes, Titanic/Terminator/Get Out no; the owner's choice, December 2026). Not yet
   checked = hidden. Editors decide any film with `PUT /api/editor/children/:id
   { choice: hide|show|null }` (`childrenOverrides`, logged).
+- `src/community/editing.js`: films an editor is still marking (`editingTitles`).
+  An editor's first mark on a film lists it (unless finished before,
+  `finishedTitles`); the rows leave listed films out (their marks still apply
+  when played). Editors end it from the poster menu: `PUT /api/editor/editing/:id
+  { editing }`, list `GET /api/editor/editing`. Shows by show id.
 - `src/admin/adminPage.js`: the admin page (`/admin`): unconfirmed skips,
   editors, Recent decisions (Undo), Possible scenes to check (hints), Find a
   film (confirm/unconfirm/reject, category, remove fingerprint, timing

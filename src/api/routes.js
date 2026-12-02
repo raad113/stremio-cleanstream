@@ -635,6 +635,8 @@ router.post('/contribute/:imdbId', contributeLimiter, express.json({ limit: '400
     if (timing) await db.saveTimingRef(timing.refId, timing.ref);
     const saved = await db.addSegment(imdbId, { ...candidate, status });
     if (editor && saved) await logDecision(imdbId, { ...candidate, id: saved.id }, 'new', status, `editor:${editor.name}`);
+    // An editor's first mark: the film stays out of the rows until the editor finishes it
+    if (editor && saved) await editing.noteEditorMark(db, imdbId, editor.name).catch(() => {});
 
     // A matching mark from another viewer confirms both
     for (const other of corroborates) {
@@ -1256,6 +1258,7 @@ router.put('/editor/artwork/:imdbId', voteLimiter, express.json({ limit: '2kb' }
  * editors' choices (src/community/childrenFilter.js).
  */
 const childrenFilter = require('../community/childrenFilter');
+const editing = require('../community/editing');
 router.get('/not-for-children', async (req, res) => {
   try {
     const ids = await childrenFilter.notForChildren(db);
@@ -1282,6 +1285,29 @@ router.put('/editor/children/:imdbId', voteLimiter, express.json({ limit: '1kb' 
   const label = choice === 'hide' ? 'not for children' : choice === 'show' ? 'fine for children' : 'children: automatic';
   await logDecision(imdbId, { id: '-', startMs: 0, endMs: 0, category: 'children' }, 'automatic', label, `editor:${editor.name}`);
   res.json({ item });
+});
+
+/**
+ * GET /api/editor/editing: ids of films editors are still marking (kept out of the
+ * rows until finished, src/community/editing.js). Editors only.
+ */
+router.get('/editor/editing', voteLimiter, async (req, res) => {
+  const editor = await editorFor(req);
+  if (!editor) return res.status(403).json({ error: 'Editor key required' });
+  res.json({ ids: [...(await editing.editingIds(db))] });
+});
+
+/** PUT /api/editor/editing/:imdbId { editing: true | false }: still marking, or finished. */
+router.put('/editor/editing/:imdbId', voteLimiter, express.json({ limit: '1kb' }), async (req, res) => {
+  const editor = await editorFor(req);
+  if (!editor) return res.status(403).json({ error: 'Editor key required' });
+  const imdbId = String(req.params.imdbId).split(':')[0];
+  if (!/^tt\d+$/.test(imdbId)) return res.status(400).json({ error: 'Invalid id' });
+  const still = !!(req.body && req.body.editing);
+  await editing.setEditing(db, imdbId, still, editor.name);
+  await logDecision(imdbId, { id: '-', startMs: 0, endMs: 0, category: 'marking' },
+    still ? 'finished' : 'still marking', still ? 'still marking' : 'finished', `editor:${editor.name}`);
+  res.json({ editing: still });
 });
 
 /** GET /api/starter-addons: the add-ons the app offers new viewers ({ name, url }). Public. */

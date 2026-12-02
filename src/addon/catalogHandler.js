@@ -5,6 +5,7 @@
  */
 
 const db = require('../database');
+const editing = require('../community/editing');
 const { newDigitalReleases } = require('../utils/digitalRelease');
 const { discover } = require('../utils/tmdbDiscover');
 
@@ -151,7 +152,8 @@ async function catalogHandlerInner({ type, id, extra }) {
     }
 
     if (type === 'series') {
-      let shows = await listShows();
+      // Shows an editor is still marking are left out until finished
+      let shows = editing.withoutEditing(await listShows(), await editing.editingIds(db));
       if (search) {
         const q = search.toLowerCase();
         shows = shows.filter(s => String(s.title || s.imdbId).toLowerCase().includes(q));
@@ -211,7 +213,9 @@ async function catalogHandlerInner({ type, id, extra }) {
       ? (await db.searchTitles(search)).filter(t => !t.type || t.type === 'movie')
       : await db.listTitles({ limit: PAGE_SIZE, offset: skip, hasSegments: true, sortBy, type: 'movie' });
 
-    return { metas: titles.map(movieMeta), cacheMaxAge: 600 };
+    // Films an editor is still marking are left out until finished
+    const shown = editing.withoutEditing(titles, await editing.editingIds(db));
+    return { metas: shown.map(movieMeta), cacheMaxAge: 600 };
   } catch (error) {
     console.error('[CleanStream] Catalog error:', error);
     return { metas: [] };
