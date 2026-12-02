@@ -379,7 +379,9 @@ function listUnconfirmedTitles({ limit = 100, offset = 0, type } = {}) {
   const status = s => s.status || 'pending';
   const waiting = t => (t.segments || []).filter(s => status(s) === 'pending').length;
   let titles = [...loadIndex().values()]
-    .filter(t => waiting(t) > 0 && !(t.segments || []).some(s => status(s) === 'approved'));
+    .filter(t => waiting(t) > 0 && !(t.segments || []).some(s => status(s) === 'approved'))
+    // Titles with viewers' marks waiting are in the "Marked by viewers" row instead
+    .filter(t => !(t.segments || []).some(s => status(s) === 'pending' && s.contributorHash));
   if (type) titles = titles.filter(t => (t.type || 'movie') === type);
   titles.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
   return titles.slice(offset, offset + limit).map(t => ({ ...summarize(t), segmentCount: waiting(t) }));

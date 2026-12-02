@@ -89,7 +89,7 @@ const manifest = {
     {
       type: 'movie',
       id: 'cleanstream-marked',
-      name: 'CleanStream - Marked, not confirmed yet',
+      name: 'CleanStream - Marked by viewers, waiting for a check',
       extra: [
         { name: 'skip', isRequired: false },
       ],
@@ -97,7 +97,7 @@ const manifest = {
     {
       type: 'movie',
       id: 'cleanstream-unconfirmed',
-      name: 'CleanStream - Not confirmed yet',
+      name: 'CleanStream - Imported, not checked yet',
       extra: [
         { name: 'skip', isRequired: false },
       ],

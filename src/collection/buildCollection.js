@@ -39,8 +39,9 @@ const ranked = (id, title, opts = {}) => trakt(id, title, { ...opts, sortBy: 'ra
 
 const slug = text => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-const folder = (title, emoji, sources) => ({
-  id: `cs-${slug(title)}`,
+// idTitle keeps a renamed folder's old id, so TVs that already have it don't get it twice
+const folder = (title, emoji, sources, idTitle = title) => ({
+  id: `cs-${slug(idTitle)}`,
   title,
   coverEmoji: emoji,
   tileShape: 'SQUARE',
@@ -63,8 +64,8 @@ function buildCollection() {
     collection('CleanStream', [
       folder('CleanStream Ready', '🛡️', [addon('movie', 'cleanstream-popular')]),
       folder('Recently Added Skips', '🆕', [addon('movie', 'cleanstream-recent')]),
-      folder('Marked, Not Confirmed Yet', '📝', [addon('movie', 'cleanstream-marked')]),
-      folder('Not Confirmed Yet', '⏳', [addon('movie', 'cleanstream-unconfirmed')]),
+      folder('Marked by Viewers', '📝', [addon('movie', 'cleanstream-marked')], 'Marked, Not Confirmed Yet'),
+      folder('Imported, Not Checked Yet', '⏳', [addon('movie', 'cleanstream-unconfirmed')], 'Not Confirmed Yet'),
       folder('TV Shows with Skips', '📺', [addon('series', 'cleanstream-series')]),
       folder('New Digital Releases', '💿', [addon('movie', 'cleanstream-digital')]),
     ], { pinToTop: true }),

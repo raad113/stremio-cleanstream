@@ -682,15 +682,21 @@ async function listMarkedTitles({ limit = 100, offset = 0, type } = {}) {
 }
 
 /**
- * Titles none of whose scenes is confirmed yet, imported or marked by viewers, the
- * most recently changed first: the "Not confirmed yet" row. segmentCount is the
+ * Titles none of whose scenes is confirmed yet and no viewer's mark is waiting (those
+ * are in the "Marked by viewers" row), most recently changed first: the "Imported,
+ * not checked yet" row. segmentCount is the
  * number of unconfirmed scenes.
  */
 async function listUnconfirmedTitles({ limit = 100, offset = 0, type } = {}) {
   if (!isPostgresAvailable()) return jsonDb.listUnconfirmedTitles({ limit, offset, type });
   const titles = await getClient().title.findMany({
     where: {
-      segments: { some: { status: 'pending' }, none: { status: 'approved' } },
+      // Titles with viewers' marks waiting are in the "Marked by viewers" row instead
+      AND: [
+        { segments: { some: { status: 'pending' } } },
+        { segments: { none: { status: 'approved' } } },
+        { segments: { none: { status: 'pending', contributorHash: { not: null } } } },
+      ],
       ...(type ? { type } : {}),
     },
     take: limit,
