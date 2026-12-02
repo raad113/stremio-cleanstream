@@ -48,7 +48,9 @@ folders in `/etc/cleanstream-maintain.conf`, prune, reboot if needed.
     corrections and dialogue anchors for the app.
   - `POST /api/contribute/:imdbId`, `POST /api/vote/:imdbId/:segmentId`
     (with `ref` fingerprint and `placed` times), `POST /api/timing/:imdbId`.
-  - `POST /api/hints/:imdbId`: editor hints from hearing-impaired subtitles.
+  - `POST /api/hints/:imdbId`: editor hints from hearing-impaired subtitles
+    (`source: "subtitle"`) or the app's AI picture check (`source: "ai"`,
+    kinds nudity/sex/kissing); kept per copy AND source (`src/community/hints.js`).
   - `POST /api/reports`: crash/error/sync reports (sync reports have their own
     allowance; limits are counted per TV via `X-CleanStream-Device`).
   - `/api/editor/...` (editor key in `X-CleanStream-Editor`) and
