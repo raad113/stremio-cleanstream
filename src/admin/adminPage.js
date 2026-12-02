@@ -249,12 +249,12 @@ const ADMIN_PAGE = `<!DOCTYPE html>
           '<p class="meta">' + data.corrections.map(c => fmtOff(c.offsetMs) + (c.editor ? ' (editor)' : '') + (c.updatedAt ? ' · ' + esc(String(c.updatedAt).slice(0, 10)) : '')).join('<br>') + '</p></div>'
         : '';
       const hintRows = (data.hints || []).map(h => '<div class="row" style="border-top:1px solid var(--line);padding:6px 0" data-hint="' + esc(imdbId) + '|' + esc(h.refId) + '|' + h.startMs + '">' +
-          '<span>' + fmt(h.startMs) + '–' + fmt(h.endMs) + ' · <strong>' + esc(h.kind === 'kissing' ? 'kissing?' : h.kind === 'sex' ? 'sex scene?' : 'check') + '</strong>' +
+          '<span>' + fmt(h.startMs) + '–' + fmt(h.endMs) + ' · <strong>' + esc(h.kind === 'kissing' ? 'kissing?' : h.kind === 'sex' ? 'sex scene?' : h.kind === 'nudity' ? 'nudity?' : 'check') + '</strong>' + (h.source === 'ai' ? ' <span class="meta">AI</span>' : '') +
           ' · <span class="meta">' + esc((h.notes || []).join(', ')) + '</span></span>' +
           '<span><button class="ok" data-hint-act="kissing">Kissing</button> <button class="ok" data-hint-act="sex">Sex</button> <button class="ok" data-hint-act="nudity">Nudity</button> ' +
           '<button class="bad" data-hint-act="dismiss">Not a scene</button></span></div>').join('');
       const hints = hintRows
-        ? '<div class="card"><div class="row"><span><strong>Possible scenes to check</strong> <span class="meta">from hearing-impaired subtitles; times are on the copy that found them. Confirming adds the scene for everyone</span></span></div>' + hintRows + '</div>'
+        ? '<div class="card"><div class="row"><span><strong>Possible scenes to check</strong> <span class="meta">from hearing-impaired subtitles or the AI picture check (AI); times are on the copy that found them. Confirming adds the scene for everyone</span></span></div>' + hintRows + '</div>'
         : '';
       titleView.innerHTML = '<div class="row"><p><strong>' + esc(data.title || imdbId) + '</strong> <span class="meta">' + data.segments.length + ' scenes</span></p>' +
         '<button class="bad" data-reset="' + esc(imdbId) + '" title="Remove every skip, mark, vote, fingerprint and timing correction of this film, and load its original imported skips again (unconfirmed)">Reset to source</button></div>' + hints + corrections +

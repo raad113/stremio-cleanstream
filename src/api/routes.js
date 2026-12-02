@@ -987,7 +987,7 @@ router.get('/admin/titles/:imdbId', requireAdmin, async (req, res) => {
     corrections: timing.map(c => ({ refId: c.refId, offsetMs: c.offsetMs, editor: !!c.editor, updatedAt: c.updatedAt || null })),
     correctionsInUse: agreedCorrections(timing),
     // Possible scenes found in hearing-impaired subtitles, per copy, to check
-    hints: hintCopies.flatMap(c => c.hints.map(h => ({ ...h, refId: c.refId }))).sort((a, b) => a.startMs - b.startMs),
+    hints: hintCopies.flatMap(c => c.hints.map(h => ({ ...h, refId: c.refId, source: hintStore.sourceOf(c) }))).sort((a, b) => a.startMs - b.startMs),
     segments: filterData.segments
       .map(seg => ({ ...publicSegment(seg), status: trust.statusOf(seg) }))
       .sort((a, b) => a.startMs - b.startMs),
@@ -1037,9 +1037,10 @@ router.delete('/admin/titles/:imdbId/corrections', requireAdmin, async (req, res
 /* Editor hints: possible scenes found in hearing-impaired subtitles    */
 /* ------------------------------------------------------------------ */
 
-const HINTS_MAX_COPIES = 3;
+const HINTS_MAX_COPIES = 6; // lists kept per film (each copy can have a subtitle list and an AI list)
 const HINTS_MAX_PER_COPY = 60;
-const HINT_KINDS = ['kissing', 'sex', 'other'];
+const HINT_KINDS = ['kissing', 'sex', 'nudity', 'other'];
+const hintStore = require('../community/hints');
 const hintsKey = imdbId => `hints:${imdbId}`;
 const HINTS_INDEX_KEY = 'hints.index';
 
@@ -1068,12 +1069,14 @@ router.post('/hints/:imdbId', contributeLimiter, express.json({ limit: '400kb' }
   if (hints.length === 0) return res.status(400).json({ error: 'No usable hints' });
   try {
     await db.saveTimingRef(timing.refId, timing.ref);
-    const stored = ((await db.getImportState(hintsKey(imdbId))) || []).filter(c => c.refId !== timing.refId);
-    stored.unshift({ refId: timing.refId, hints, updatedAt: new Date().toISOString() });
-    await db.setImportState(hintsKey(imdbId), stored.slice(0, HINTS_MAX_COPIES));
+    // AI hints (source "ai") are kept beside the subtitle hints of the same copy
+    const source = req.body && req.body.source === 'ai' ? 'ai' : 'subtitle';
+    const stored = hintStore.mergeHintEntries((await db.getImportState(hintsKey(imdbId))) || [],
+      { refId: timing.refId, source, hints, updatedAt: new Date().toISOString() }, HINTS_MAX_COPIES);
+    await db.setImportState(hintsKey(imdbId), stored);
     const index = ((await db.getImportState(HINTS_INDEX_KEY)) || []).filter(e => e.imdbId !== imdbId);
     const title = (await db.getFilters(imdbId))?.title || null;
-    index.unshift({ imdbId, title, count: hints.length, updatedAt: new Date().toISOString() });
+    index.unshift({ imdbId, title, count: stored.reduce((n, c) => n + c.hints.length, 0), updatedAt: new Date().toISOString() });
     await db.setImportState(HINTS_INDEX_KEY, index.slice(0, 200));
     res.status(201).json({ message: 'Thank you', count: hints.length });
   } catch (err) {
@@ -1091,10 +1094,8 @@ router.get('/admin/hints', requireAdmin, async (req, res) => {
 /** Remove one hint (it was turned into a scene, or dismissed). */
 async function removeHint(imdbId, refId, startMs) {
   const stored = (await db.getImportState(hintsKey(imdbId))) || [];
-  const copy = stored.find(c => c.refId === refId);
-  const hint = copy && copy.hints.find(h => h.startMs === startMs);
+  const hint = hintStore.takeHint(stored, refId, startMs);
   if (!hint) return null;
-  copy.hints = copy.hints.filter(h => h !== hint);
   await db.setImportState(hintsKey(imdbId), stored.filter(c => c.hints.length > 0));
   const left = stored.reduce((n, c) => n + c.hints.length, 0);
   const index = (await db.getImportState(HINTS_INDEX_KEY)) || [];
@@ -1126,7 +1127,7 @@ router.post('/admin/titles/:imdbId/hints', requireAdmin, express.json({ limit: '
     subcategory: category,
     severity: kissing ? 'low' : 'high',
     channel: 'both',
-    comment: (kissing ? 'Kissing' : category === 'sex' ? 'Sex scene' : category) + ' (from hearing-impaired subtitles: ' + hint.notes.join(', ').slice(0, 80) + ')',
+    comment: (kissing ? 'Kissing' : category === 'sex' ? 'Sex scene' : category) + (hint.notes.includes('AI') ? ' (found by the AI picture check)' : ' (from hearing-impaired subtitles: ' + hint.notes.join(', ').slice(0, 80) + ')'),
     contributor: 'admin:hint',
     status: 'approved',
     refId: ref ? refId : null,
