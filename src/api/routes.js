@@ -1307,7 +1307,7 @@ router.put('/editor/children/:imdbId', voteLimiter, express.json({ limit: '1kb' 
 router.get('/editor/editing', voteLimiter, async (req, res) => {
   const editor = await editorFor(req);
   if (!editor) return res.status(403).json({ error: 'Editor key required' });
-  res.json({ ids: [...(await editing.editingIds(db))] });
+  res.json({ ids: [...(await editing.editingIds(db))], blocked: [...(await editing.blockedIds(db))] });
 });
 
 /** PUT /api/editor/editing/:imdbId { editing: true | false }: still marking, or finished. */
@@ -1321,6 +1321,23 @@ router.put('/editor/editing/:imdbId', voteLimiter, express.json({ limit: '1kb' }
   await logDecision(imdbId, { id: '-', startMs: 0, endMs: 0, category: 'marking' },
     still ? 'finished' : 'still marking', still ? 'still marking' : 'finished', `editor:${editor.name}`);
   res.json({ editing: still });
+});
+
+/**
+ * PUT /api/editor/blocked/:imdbId { blocked: true | false }: an editor keeps a film or
+ * show out of every CleanStream row, even when its scenes are confirmed (its scenes
+ * are still skipped when someone plays it). Logged.
+ */
+router.put('/editor/blocked/:imdbId', voteLimiter, express.json({ limit: '1kb' }), async (req, res) => {
+  const editor = await editorFor(req);
+  if (!editor) return res.status(403).json({ error: 'Editor key required' });
+  const imdbId = String(req.params.imdbId).split(':')[0];
+  if (!/^tt\d+$/.test(imdbId)) return res.status(400).json({ error: 'Invalid id' });
+  const blocked = !!(req.body && req.body.blocked);
+  await editing.setBlocked(db, imdbId, blocked, editor.name);
+  await logDecision(imdbId, { id: '-', startMs: 0, endMs: 0, category: 'rows' },
+    blocked ? 'in the rows' : 'hidden from the rows', blocked ? 'hidden from the rows' : 'in the rows', `editor:${editor.name}`);
+  res.json({ blocked });
 });
 
 /** GET /api/starter-addons: the add-ons the app offers new viewers ({ name, url }). Public. */

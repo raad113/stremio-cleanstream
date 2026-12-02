@@ -26,3 +26,20 @@ test('episodes count for their show', async () => {
   const ids = await editing.editingIds(db);
   assert.deepStrictEqual(editing.withoutEditing([{ imdbId: 'tt9' }, { imdbId: 'tt8' }], ids), [{ imdbId: 'tt8' }]);
 });
+
+test('a blocked film is out of the rows even when finished', async () => {
+  const db = fakeDb();
+  await editing.setBlocked(db, 'tt5', true, 'Raad');
+  assert.ok((await editing.hiddenFromRows(db)).has('tt5'));
+  assert.ok((await editing.blockedIds(db)).has('tt5'));
+  await editing.setBlocked(db, 'tt5', false, 'Raad');
+  assert.ok(!(await editing.hiddenFromRows(db)).has('tt5'));
+});
+
+test('rows leave out both still-marking and blocked films', async () => {
+  const db = fakeDb();
+  await editing.noteEditorMark(db, 'tt1', 'Raad');
+  await editing.setBlocked(db, 'tt2', true, 'Raad');
+  const hidden = await editing.hiddenFromRows(db);
+  assert.deepStrictEqual(editing.withoutEditing([{ imdbId: 'tt1' }, { imdbId: 'tt2' }, { imdbId: 'tt3' }], hidden), [{ imdbId: 'tt3' }]);
+});

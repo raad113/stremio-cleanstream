@@ -14,6 +14,7 @@
 
 const EDITING_KEY = 'editingTitles';   // { tt123: { by, since } }
 const FINISHED_KEY = 'finishedTitles'; // { tt123: { by, at } }
+const BLOCKED_KEY = 'blockedTitles';   // { tt123: { by, at } }: never in the rows (editors' choice)
 
 const baseId = id => String(id).split(':')[0];
 
@@ -49,10 +50,29 @@ async function setEditing(db, contentId, stillMarking, by) {
   await db.setImportState(FINISHED_KEY, finished);
 }
 
+async function blockedIds(db) {
+  return new Set(Object.keys((await db.getImportState(BLOCKED_KEY)) || {}));
+}
+
+/** An editor keeps a film or show out of every CleanStream row (true), or lets it back (false). */
+async function setBlocked(db, contentId, blocked, by) {
+  const id = baseId(contentId);
+  const map = (await db.getImportState(BLOCKED_KEY)) || {};
+  if (blocked) map[id] = { by, at: new Date().toISOString() };
+  else delete map[id];
+  await db.setImportState(BLOCKED_KEY, map);
+}
+
+/** Films the rows leave out: still being marked, or blocked by an editor. */
+async function hiddenFromRows(db) {
+  const [a, b] = await Promise.all([editingIds(db), blockedIds(db)]);
+  return new Set([...a, ...b]);
+}
+
 /** [items] without the films still being marked ([idOf] gives an item's id). */
 function withoutEditing(items, editing, idOf = item => item.imdbId) {
   if (!editing || editing.size === 0) return items;
   return items.filter(item => !editing.has(baseId(idOf(item))));
 }
 
-module.exports = { editingIds, noteEditorMark, setEditing, withoutEditing, baseId };
+module.exports = { editingIds, noteEditorMark, setEditing, withoutEditing, baseId, blockedIds, setBlocked, hiddenFromRows };

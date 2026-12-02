@@ -95,7 +95,10 @@ folders in `/etc/cleanstream-maintain.conf`, prune, reboot if needed.
   An editor's first mark on a film lists it (unless finished before,
   `finishedTitles`); the rows leave listed films out (their marks still apply
   when played). Editors end it from the poster menu: `PUT /api/editor/editing/:id
-  { editing }`, list `GET /api/editor/editing`. Shows by show id.
+  { editing }`, list `GET /api/editor/editing` (also returns `blocked`). Shows by show id.
+  Editors can also keep any title out of every row for good, even when clean
+  (`blockedTitles`, `PUT /api/editor/blocked/:id { blocked }`, logged; its scenes
+  still play skipped). Rows use `hiddenFromRows` (still marking + blocked).
 - `public/avatars/` + `GET /api/avatars`: Nuvio Clean's own profile pictures (60
   Fluent Emoji 3D webp files, MIT, see NOTICE.md; animals, cinema, fun, characters),
   served at `/avatars/<id>.webp`. The app adds them to Nuvio's avatar catalog.

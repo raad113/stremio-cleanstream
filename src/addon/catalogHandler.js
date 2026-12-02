@@ -157,7 +157,7 @@ async function catalogHandlerInner({ type, id, extra }) {
 
     if (type === 'series') {
       // Shows an editor is still marking are left out until finished
-      let shows = editing.withoutEditing(await listShows(), await editing.editingIds(db));
+      let shows = editing.withoutEditing(await listShows(), await editing.hiddenFromRows(db));
       if (search) {
         const q = search.toLowerCase();
         shows = shows.filter(s => String(s.title || s.imdbId).toLowerCase().includes(q));
@@ -170,7 +170,7 @@ async function catalogHandlerInner({ type, id, extra }) {
     // Viewers marked scenes in these films, but nobody has confirmed them yet
     if (id === 'cleanstream-marked') {
       // Films an editor is still marking are left out of every row until finished
-      const titles = editing.withoutEditing(await db.listMarkedTitles({ limit: PAGE_SIZE, offset: skip, type: 'movie' }), await editing.editingIds(db));
+      const titles = editing.withoutEditing(await db.listMarkedTitles({ limit: PAGE_SIZE, offset: skip, type: 'movie' }), await editing.hiddenFromRows(db));
       return {
         metas: titles.map(t => ({
           id: t.imdbId,
@@ -190,7 +190,7 @@ async function catalogHandlerInner({ type, id, extra }) {
 
     // Films none of whose scenes is confirmed yet (imported, or marked by viewers)
     if (id === 'cleanstream-unconfirmed') {
-      const titles = editing.withoutEditing(await db.listUnconfirmedTitles({ limit: PAGE_SIZE, offset: skip, type: 'movie' }), await editing.editingIds(db));
+      const titles = editing.withoutEditing(await db.listUnconfirmedTitles({ limit: PAGE_SIZE, offset: skip, type: 'movie' }), await editing.hiddenFromRows(db));
       return {
         metas: titles.map(t => ({
           id: t.imdbId,
@@ -219,7 +219,7 @@ async function catalogHandlerInner({ type, id, extra }) {
       : await db.listTitles({ limit: PAGE_SIZE, offset: skip, hasSegments: true, sortBy, type: 'movie' });
 
     // Films an editor is still marking are left out until finished
-    const shown = editing.withoutEditing(titles, await editing.editingIds(db));
+    const shown = editing.withoutEditing(titles, await editing.hiddenFromRows(db));
     return { metas: shown.map(movieMeta), cacheMaxAge: ROWS_CACHE_SECONDS };
   } catch (error) {
     console.error('[CleanStream] Catalog error:', error);
