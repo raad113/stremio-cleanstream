@@ -65,7 +65,7 @@ const collection = (title, folders, { pinToTop = false } = {}) => ({
 function buildCollection() {
   return [
     collection('CleanStream', [
-      folder('CleanStream Ready', '🛡️', [addon('movie', 'cleanstream-popular')]),
+      folder('Clean and Ready', '🛡️', [addon('movie', 'cleanstream-popular')], 'CleanStream Ready'),
       folder('Recently Added Skips', '🆕', [addon('movie', 'cleanstream-recent')]),
       folder('Marked by Viewers', '📝', [addon('movie', 'cleanstream-marked')], 'Marked, Not Confirmed Yet'),
       folder('Imported, Not Checked Yet', '⏳', [addon('movie', 'cleanstream-unconfirmed')], 'Not Confirmed Yet'),

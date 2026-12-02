@@ -105,7 +105,7 @@ const manifest = {
     {
       type: 'movie',
       id: 'cleanstream-popular',
-      name: 'CleanStream - Most Skips',
+      name: 'Clean and Ready',
       extra: [
         { name: 'skip', isRequired: false },
       ],
