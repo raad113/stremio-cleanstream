@@ -64,7 +64,7 @@ folders in `/etc/cleanstream-maintain.conf`, prune, reboot if needed.
   checked yet" (`cleanstream-unconfirmed`) lists films none of whose scenes is
   confirmed and with no viewer's mark waiting (those are only in the Marked row,
   now named "Marked by viewers, waiting for a check"), newest change first, also
-  without the band. Renamed folders keep their old ids (`folder(..., idTitle)`).
+  without the band. Renamed folders keep their old ids (`folder(..., idTitle)`). Folders get TMDB pictures when `/collection.json` is served (`pictured(folder, photo)` / `withPhotos`: directors' photos, franchise and family film posters, streaming logos); the app copies a picture once into folders a profile already has.
 - Row posters are plain metahub addresses (the app draws its own shield and
   tags); the badged `/poster/` images are only given with `BADGED_POSTERS=1`
   (drawing hundreds of them per home screen made cards stay blank).

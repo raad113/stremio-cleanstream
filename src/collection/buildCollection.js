@@ -49,6 +49,9 @@ const folder = (title, emoji, sources, idTitle = title) => ({
   sources,
 });
 
+/** A folder with a picture looked up on TMDB when the collection is served (see withPhotos). */
+const pictured = (f, photo, tileShape = 'POSTER') => ({ ...f, tileShape, photo });
+
 const collection = (title, folders, { pinToTop = false } = {}) => ({
   id: `cleanstream-${slug(title)}`,
   title,
@@ -101,36 +104,37 @@ function buildCollection() {
     collection('Streaming', [
       ['Netflix', '🟥'], ['Prime Video', '🔷'], ['Disney+', '🏰'], ['Apple TV+', '🍎'],
       ['Paramount+', '⛰️'], ['HBO Max', '🟪'], ['Starz', '⭐'],
-    ].map(([name, emoji]) => folder(name, emoji, [discoverMovie(name), discoverSeries(name)]))),
+    ].map(([name, emoji]) => pictured(folder(name, emoji, [discoverMovie(name), discoverSeries(name)]),
+      { provider: name }, 'SQUARE'))),
 
     collection('Family & Animation', [
-      folder('Pixar', '💡', [trakt(801240, 'Pixar Feature Films')]),
-      folder('Pixar Shorts', '🎬', [trakt(2749609, 'Pixar Short Films')]),
-      folder('Disney', '🏰', [trakt(22888726, 'Disney Films')]),
-      folder('DreamWorks', '🌙', [trakt(801242, 'DreamWorks')]),
-      folder('Studio Ghibli', '🌳', [discoverMovie('Studio Ghibli')]),
-      folder('Kids & Family Top 100', '🧸', [ranked(20580022, 'Rotten Tomatoes: Top 100 Kids & Family Movies')]),
-      folder('Family Animation', '🎨', [ranked(24484523, "IMDb's Popular Family Animation")]),
-      folder('Top Animation', '🏆', [ranked(22847039, "IMDb's Top Animation Movies")]),
-      folder('Julia Donaldson', '📚', [trakt(21779826, 'Julia Donaldson Collection', { tv: true })]),
+      pictured(folder('Pixar', '💡', [trakt(801240, 'Pixar Feature Films')]), { movie: 'Toy Story' }),
+      pictured(folder('Pixar Shorts', '🎬', [trakt(2749609, 'Pixar Short Films')]), { movie: 'Luxo Jr.' }),
+      pictured(folder('Disney', '🏰', [trakt(22888726, 'Disney Films')]), { movie: 'Frozen' }),
+      pictured(folder('DreamWorks', '🌙', [trakt(801242, 'DreamWorks')]), { movie: 'How to Train Your Dragon' }),
+      pictured(folder('Studio Ghibli', '🌳', [discoverMovie('Studio Ghibli')]), { movie: 'Spirited Away' }),
+      pictured(folder('Kids & Family Top 100', '🧸', [ranked(20580022, 'Rotten Tomatoes: Top 100 Kids & Family Movies')]), { movie: 'Paddington 2' }),
+      pictured(folder('Family Animation', '🎨', [ranked(24484523, "IMDb's Popular Family Animation")]), { movie: 'Inside Out' }),
+      pictured(folder('Top Animation', '🏆', [ranked(22847039, "IMDb's Top Animation Movies")]), { movie: 'Coco' }),
+      pictured(folder('Julia Donaldson', '📚', [trakt(21779826, 'Julia Donaldson Collection', { tv: true })]), { movie: 'The Gruffalo' }),
     ]),
 
     collection('Franchises', [
-      folder('Star Wars', '⚔️', [trakt(22202556, 'Star Wars Movies'), trakt(22757470, 'Star Wars Shows & Series', { tv: true })]),
-      folder('Marvel', '🦸', [trakt(22881797, 'Marvel Cinematic Universe - Movies (Release Order)')]),
-      folder('DC', '🦇', [trakt(9429560, 'DC Universe Movies')]),
-      folder('Wizarding World', '🪄', [trakt(21869828, 'Wizarding World')]),
-      folder('Middle-earth', '💍', [trakt(1642688, 'Middle-Earth')]),
-      folder('Jurassic Park', '🦖', [trakt(11332030, 'Jurassic Park')]),
-      folder('Indiana Jones', '🤠', [trakt(11723506, 'Indiana Jones')]),
-      folder('James Bond', '🍸', [trakt(802940, 'James Bond')]),
-      folder('Men in Black', '🕶️', [trakt(21273394, 'Men in Black')]),
-      folder('The Hunger Games', '🏹', [trakt(21226800, 'Hunger Games')]),
-      folder('The Matrix', '💊', [trakt(11723357, 'The Matrix')]),
-      folder('Planet of the Apes', '🦍', [trakt(11723368, 'The Planet of the Apes (Reboot)')]),
-      folder('Rocky', '🥊', [trakt(11723321, 'The Rocky Series')]),
-      folder('Battlestar Galactica', '🛸', [trakt(33752958, 'Battlestar Galactica', { tv: true })]),
-      folder('Monty Python', '🐇', [trakt(22236190, 'Monty Python')]),
+      pictured(folder('Star Wars', '⚔️', [trakt(22202556, 'Star Wars Movies'), trakt(22757470, 'Star Wars Shows & Series', { tv: true })]), { collection: 'Star Wars' }),
+      pictured(folder('Marvel', '🦸', [trakt(22881797, 'Marvel Cinematic Universe - Movies (Release Order)')]), { movie: 'The Avengers' }),
+      pictured(folder('DC', '🦇', [trakt(9429560, 'DC Universe Movies')]), { movie: 'Justice League' }),
+      pictured(folder('Wizarding World', '🪄', [trakt(21869828, 'Wizarding World')]), { collection: 'Harry Potter' }),
+      pictured(folder('Middle-earth', '💍', [trakt(1642688, 'Middle-Earth')]), { collection: 'The Lord of the Rings' }),
+      pictured(folder('Jurassic Park', '🦖', [trakt(11332030, 'Jurassic Park')]), { collection: 'Jurassic Park' }),
+      pictured(folder('Indiana Jones', '🤠', [trakt(11723506, 'Indiana Jones')]), { collection: 'Indiana Jones' }),
+      pictured(folder('James Bond', '🍸', [trakt(802940, 'James Bond')]), { collection: 'James Bond' }),
+      pictured(folder('Men in Black', '🕶️', [trakt(21273394, 'Men in Black')]), { collection: 'Men in Black' }),
+      pictured(folder('The Hunger Games', '🏹', [trakt(21226800, 'Hunger Games')]), { collection: 'The Hunger Games' }),
+      pictured(folder('The Matrix', '💊', [trakt(11723357, 'The Matrix')]), { collection: 'The Matrix' }),
+      pictured(folder('Planet of the Apes', '🦍', [trakt(11723368, 'The Planet of the Apes (Reboot)')]), { collection: 'Planet of the Apes (Reboot)' }),
+      pictured(folder('Rocky', '🥊', [trakt(11723321, 'The Rocky Series')]), { collection: 'Rocky' }),
+      pictured(folder('Battlestar Galactica', '🛸', [trakt(33752958, 'Battlestar Galactica', { tv: true })]), { tv: 'Battlestar Galactica' }),
+      pictured(folder('Monty Python', '🐇', [trakt(22236190, 'Monty Python')]), { movie: 'Monty Python and the Holy Grail' }),
     ]),
 
     collection('Documentaries & Nature', [
@@ -149,11 +153,11 @@ function buildCollection() {
       [6252074, 'Wes Anderson'], [6241387, 'M. Night Shyamalan'], [6241345, 'Danny Boyle'],
       [6241522, 'Coen Brothers'], [6241405, 'Stanley Kubrick'], [24183553, 'Martin Scorsese'],
       [6241367, 'Oliver Stone'], [6241445, 'Quentin Tarantino'],
-    // personName: the director whose photo becomes the folder's picture (see withPeoplePhotos)
+    // The director's photo becomes the folder's picture (see withPhotos)
     ].map(([id, name]) => ({
       ...folder(name, '🎬', [trakt(id, `Director: ${name}`)]),
       tileShape: 'POSTER',
-      personName: name === 'Coen Brothers' ? 'Joel Coen' : name,
+      photo: { person: name === 'Coen Brothers' ? 'Joel Coen' : name },
     }))),
 
     collection('Genres', [
@@ -178,29 +182,45 @@ function buildCollection() {
 }
 
 /**
- * Folders that stand for a person (directors) get that person's photo from TMDB as
- * their picture, instead of the same clapperboard on every tile. Looked up once and
- * kept; without a TMDB key the folders keep their emoji.
+ * Folders get a picture from TMDB instead of an emoji (the owner's request): a
+ * director's photo, a film or franchise poster, a streaming service's logo. Looked
+ * up when the collection is served and kept; without a TMDB key the emoji stay.
  */
 const { tmdb, cached } = require('../utils/digitalRelease');
+const { PROVIDERS } = require('../utils/tmdbDiscover');
 
-function personPhoto(name) {
-  return cached(`person:${name}`, async () => {
-    const found = await tmdb('/search/person', { query: name });
-    const person = found && (found.results || []).find(p => p.profile_path);
-    return person ? `https://image.tmdb.org/t/p/w342${person.profile_path}` : null;
+const IMG = 'https://image.tmdb.org/t/p/';
+
+function photoFor(photo) {
+  const key = `folderphoto:${JSON.stringify(photo)}`;
+  return cached(key, async () => {
+    if (photo.person) {
+      const r = await tmdb('/search/person', { query: photo.person });
+      const hit = r && (r.results || []).find(p => p.profile_path);
+      return hit ? `${IMG}w342${hit.profile_path}` : null;
+    }
+    if (photo.provider) {
+      const id = String(PROVIDERS[photo.provider] || '').split('|')[0];
+      const r = await tmdb('/watch/providers/movie', { watch_region: 'US' });
+      const hit = r && (r.results || []).find(p => String(p.provider_id) === id && p.logo_path);
+      return hit ? `${IMG}w300${hit.logo_path}` : null;
+    }
+    const [kind, query] = photo.collection ? ['collection', photo.collection]
+      : photo.tv ? ['tv', photo.tv] : ['movie', photo.movie];
+    const r = await tmdb(`/search/${kind}`, { query });
+    const hit = r && (r.results || []).find(x => x.poster_path);
+    return hit ? `${IMG}w342${hit.poster_path}` : null;
   });
 }
 
-async function withPeoplePhotos(collections) {
+async function withPhotos(collections) {
   await Promise.all(collections.flatMap(c => c.folders).map(async f => {
-    if (!f.personName) return;
-    const photo = await personPhoto(f.personName).catch(() => null);
-    if (photo) f.coverImageUrl = photo;
-    delete f.personName;
+    if (!f.photo) return;
+    const url = await photoFor(f.photo).catch(() => null);
+    if (url) f.coverImageUrl = url;
   }));
-  collections.forEach(c => c.folders.forEach(f => { delete f.personName; }));
+  collections.forEach(c => c.folders.forEach(f => { delete f.photo; }));
   return collections;
 }
 
-module.exports = { withPeoplePhotos, buildCollection, ADDON_ID };
+module.exports = { withPhotos, buildCollection, ADDON_ID };
