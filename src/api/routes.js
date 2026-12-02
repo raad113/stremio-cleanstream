@@ -877,6 +877,7 @@ router.get('/admin/pending', requireAdmin, async (req, res) => {
     return {
       imdbId: item.imdbId,
       title: item.title,
+      name: displayName(item.imdbId, item.title, item.year),
       segment: publicSegment(item.segment),
       disputed: trust.isDisputed(item.segment),
       contributor: {
@@ -971,7 +972,8 @@ router.post('/editor/titles/:imdbId', voteLimiter, express.json({ limit: '1kb' }
 
 /** GET /api/admin/decisions: recent decisions by editors and the admin, newest first. */
 router.get('/admin/decisions', requireAdmin, async (req, res) => {
-  res.json({ decisions: (await db.getImportState(DECISIONS_KEY)) || [] });
+  const decisions = (await db.getImportState(DECISIONS_KEY)) || [];
+  res.json({ decisions: decisions.map(d => ({ ...d, name: displayName(d.imdbId, d.title, null) })) });
 });
 
 /** GET /api/admin/titles/:imdbId: every skip of a title, whatever its status. */
@@ -983,6 +985,7 @@ router.get('/admin/titles/:imdbId', requireAdmin, async (req, res) => {
   res.json({
     imdbId: req.params.imdbId,
     title: filterData.title || null,
+    name: displayName(req.params.imdbId, filterData.title, filterData.year),
     // Timing corrections for skips without a fingerprint: all entries, and those in use
     corrections: timing.map(c => ({ refId: c.refId, offsetMs: c.offsetMs, editor: !!c.editor, updatedAt: c.updatedAt || null })),
     correctionsInUse: agreedCorrections(timing),
@@ -1041,6 +1044,7 @@ const HINTS_MAX_COPIES = 6; // lists kept per film (each copy can have a subtitl
 const HINTS_MAX_PER_COPY = 60;
 const HINT_KINDS = ['kissing', 'sex', 'nudity', 'other'];
 const hintStore = require('../community/hints');
+const { displayName } = require('../utils/titleInfo');
 const hintsKey = imdbId => `hints:${imdbId}`;
 const HINTS_INDEX_KEY = 'hints.index';
 
@@ -1088,7 +1092,7 @@ router.post('/hints/:imdbId', contributeLimiter, express.json({ limit: '400kb' }
 /** GET /api/admin/hints: films with possible scenes to check, newest first. */
 router.get('/admin/hints', requireAdmin, async (req, res) => {
   const index = (await db.getImportState(HINTS_INDEX_KEY)) || [];
-  res.json({ titles: index.filter(e => e.count > 0) });
+  res.json({ titles: index.filter(e => e.count > 0).map(e => ({ ...e, name: displayName(e.imdbId, e.title, null) })) });
 });
 
 /** Remove one hint (it was turned into a scene, or dismissed). */

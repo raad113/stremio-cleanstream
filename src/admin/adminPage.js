@@ -104,7 +104,7 @@ const ADMIN_PAGE = `<!DOCTYPE html>
       list.innerHTML = data.items.map(item => {
         const s = item.segment, c = item.contributor;
         return '<div class="card" data-id="' + esc(item.imdbId) + '|' + esc(s.id) + '">' +
-          '<div class="row"><strong>' + esc(item.title || item.imdbId) + '</strong>' +
+          '<div class="row"><strong>' + esc(item.name || item.title || item.imdbId) + '</strong>' +
           '<a class="meta" target="_blank" rel="noopener" href="https://www.imdb.com/title/' + esc(item.imdbId.split(':')[0]) + '/">' + esc(item.imdbId) + '</a></div>' +
           (item.disputed ? '<p style="color:var(--bad)">⚠ Viewers said “Not a scene”. Children still skip it until you decide.</p>' : '') +
           '<p>' + fmt(s.startMs) + ' – ' + fmt(s.endMs) + ' (' + Math.round((s.endMs - s.startMs) / 1000) + ' s) · ' + esc(s.category) + ' · ' + esc(s.severity) +
@@ -202,7 +202,7 @@ const ADMIN_PAGE = `<!DOCTYPE html>
             const isCategory = String(d.to).startsWith('category:');
             const canUndo = d.category !== 'timing' && d.from !== 'fingerprint' && (d.from !== 'new' || d.to !== 'rejected');
             return '<div class="row" style="border-top:1px solid var(--line);padding:6px 0" data-i="' + i + '">' +
-              '<span><strong>' + esc(d.title || d.imdbId) + '</strong> ' + fmt(d.startMs) + '–' + fmt(d.endMs) + ' · ' + esc(d.category) +
+              '<span><strong>' + esc(d.name || d.title || d.imdbId) + '</strong> ' + fmt(d.startMs) + '–' + fmt(d.endMs) + ' · ' + esc(d.category) +
               '<br><span class="meta">' + esc(String(d.at).replace('T', ' ').slice(0, 16)) + ' · ' + esc(d.by) + ': ' +
               esc(stateText(d.from)) + ' → ' + esc(stateText(d.to)) + '</span></span>' +
               '<span><button data-open="' + esc(d.imdbId) + '">Open film</button> ' +
@@ -256,7 +256,7 @@ const ADMIN_PAGE = `<!DOCTYPE html>
       const hints = hintRows
         ? '<div class="card"><div class="row"><span><strong>Possible scenes to check</strong> <span class="meta">from hearing-impaired subtitles or the AI picture check (AI); times are on the copy that found them. Confirming adds the scene for everyone</span></span></div>' + hintRows + '</div>'
         : '';
-      titleView.innerHTML = '<div class="row"><p><strong>' + esc(data.title || imdbId) + '</strong> <span class="meta">' + data.segments.length + ' scenes</span></p>' +
+      titleView.innerHTML = '<div class="row"><p><strong>' + esc(data.name || data.title || imdbId) + '</strong> <span class="meta">' + data.segments.length + ' scenes</span></p>' +
         '<button class="bad" data-reset="' + esc(imdbId) + '" title="Remove every skip, mark, vote, fingerprint and timing correction of this film, and load its original imported skips again (unconfirmed)">Reset to source</button></div>' + hints + corrections +
         data.segments.map(s => '<div class="row" style="border-top:1px solid var(--line);padding:6px 0" data-seg="' + esc(imdbId) + '|' + esc(s.id) + '">' +
           '<span>' + fmt(s.startMs) + '–' + fmt(s.endMs) + ' · <strong>' + esc(stateText(s.status)) + '</strong>' +
@@ -375,7 +375,7 @@ const ADMIN_PAGE = `<!DOCTYPE html>
       if (!data || !Array.isArray(data.titles)) return;
       hintsCard.style.display = '';
       hintTitles.innerHTML = data.titles.length
-        ? data.titles.map(t => '<div class="row" style="border-top:1px solid var(--line);padding:6px 0"><span>' + esc(t.title || t.imdbId) + ' <span class="meta">' + esc(t.imdbId) + ' · ' + t.count + ' to check</span></span>' +
+        ? data.titles.map(t => '<div class="row" style="border-top:1px solid var(--line);padding:6px 0"><span>' + esc(t.name || t.title || t.imdbId) + ' <span class="meta">' + esc(t.imdbId) + ' · ' + t.count + ' to check</span></span>' +
             '<button data-open-hint="' + esc(t.imdbId) + '">Open film</button></div>').join('')
         : '<p class="meta">Nothing to check right now.</p>';
     } catch (e) {}

@@ -128,4 +128,19 @@ async function fillMissingTitleInfo({ max = 300, pauseMs = 300 } = {}) {
   return filled;
 }
 
-module.exports = { lookupTitleInfo, fillTitleInfo, fillMissingTitleInfo, infoFromTmdbFind, infoFromCinemeta, yearOf };
+/**
+ * A title as people read it: "Titanic (1997)", or for an episode
+ * "The Night Of (2016) · S1E2". Names stored for episodes look like "Show - S1E2".
+ */
+function displayName(imdbId, title, year) {
+  const ep = String(imdbId || '').match(/^tt\d+:(\d+):(\d+)$/);
+  const name = title ? String(title).trim() : '';
+  const withYear = (n) => (year && !/\(\d{4}\)\s*$/.test(n) ? `${n} (${year})` : n);
+  if (ep) {
+    const show = name.replace(/\s+[-–|·]\s+S\d+E\d+.*$/i, '').trim();
+    return `${show ? withYear(show) : 'Unknown show'} · S${ep[1]}E${ep[2]}`;
+  }
+  return name ? withYear(name) : 'Unknown title';
+}
+
+module.exports = { displayName, lookupTitleInfo, fillTitleInfo, fillMissingTitleInfo, infoFromTmdbFind, infoFromCinemeta, yearOf };
