@@ -1,0 +1,302 @@
+[
+ {
+  "id": "lion",
+  "name": "Lion",
+  "category": "animals"
+ },
+ {
+  "id": "panda",
+  "name": "Panda",
+  "category": "animals"
+ },
+ {
+  "id": "fox",
+  "name": "Fox",
+  "category": "animals"
+ },
+ {
+  "id": "penguin",
+  "name": "Penguin",
+  "category": "animals"
+ },
+ {
+  "id": "owl",
+  "name": "Owl",
+  "category": "animals"
+ },
+ {
+  "id": "turtle",
+  "name": "Turtle",
+  "category": "animals"
+ },
+ {
+  "id": "tiger",
+  "name": "Tiger",
+  "category": "animals"
+ },
+ {
+  "id": "koala",
+  "name": "Koala",
+  "category": "animals"
+ },
+ {
+  "id": "rabbit",
+  "name": "Rabbit",
+  "category": "animals"
+ },
+ {
+  "id": "unicorn",
+  "name": "Unicorn",
+  "category": "animals"
+ },
+ {
+  "id": "dog",
+  "name": "Dog",
+  "category": "animals"
+ },
+ {
+  "id": "cat",
+  "name": "Cat",
+  "category": "animals"
+ },
+ {
+  "id": "monkey",
+  "name": "Monkey",
+  "category": "animals"
+ },
+ {
+  "id": "frog",
+  "name": "Frog",
+  "category": "animals"
+ },
+ {
+  "id": "bear",
+  "name": "Bear",
+  "category": "animals"
+ },
+ {
+  "id": "elephant",
+  "name": "Elephant",
+  "category": "animals"
+ },
+ {
+  "id": "dolphin",
+  "name": "Dolphin",
+  "category": "animals"
+ },
+ {
+  "id": "butterfly",
+  "name": "Butterfly",
+  "category": "animals"
+ },
+ {
+  "id": "chick",
+  "name": "Chick",
+  "category": "animals"
+ },
+ {
+  "id": "dinosaur",
+  "name": "Dinosaur",
+  "category": "animals"
+ },
+ {
+  "id": "popcorn",
+  "name": "Popcorn",
+  "category": "cinema"
+ },
+ {
+  "id": "clapperboard",
+  "name": "Clapperboard",
+  "category": "cinema"
+ },
+ {
+  "id": "film",
+  "name": "Film",
+  "category": "cinema"
+ },
+ {
+  "id": "ticket",
+  "name": "Ticket",
+  "category": "cinema"
+ },
+ {
+  "id": "tickets",
+  "name": "Tickets",
+  "category": "cinema"
+ },
+ {
+  "id": "camera",
+  "name": "Movie camera",
+  "category": "cinema"
+ },
+ {
+  "id": "projector",
+  "name": "Projector",
+  "category": "cinema"
+ },
+ {
+  "id": "tv",
+  "name": "TV",
+  "category": "cinema"
+ },
+ {
+  "id": "masks",
+  "name": "Theatre masks",
+  "category": "cinema"
+ },
+ {
+  "id": "drink",
+  "name": "Cinema drink",
+  "category": "cinema"
+ },
+ {
+  "id": "football",
+  "name": "Football",
+  "category": "fun"
+ },
+ {
+  "id": "basketball",
+  "name": "Basketball",
+  "category": "fun"
+ },
+ {
+  "id": "rocket",
+  "name": "Rocket",
+  "category": "fun"
+ },
+ {
+  "id": "rainbow",
+  "name": "Rainbow",
+  "category": "fun"
+ },
+ {
+  "id": "guitar",
+  "name": "Guitar",
+  "category": "fun"
+ },
+ {
+  "id": "palette",
+  "name": "Paint palette",
+  "category": "fun"
+ },
+ {
+  "id": "controller",
+  "name": "Game controller",
+  "category": "fun"
+ },
+ {
+  "id": "star",
+  "name": "Star",
+  "category": "fun"
+ },
+ {
+  "id": "crown",
+  "name": "Crown",
+  "category": "fun"
+ },
+ {
+  "id": "books",
+  "name": "Books",
+  "category": "fun"
+ },
+ {
+  "id": "balloon",
+  "name": "Balloon",
+  "category": "fun"
+ },
+ {
+  "id": "bicycle",
+  "name": "Bicycle",
+  "category": "fun"
+ },
+ {
+  "id": "kite",
+  "name": "Kite",
+  "category": "fun"
+ },
+ {
+  "id": "trophy",
+  "name": "Trophy",
+  "category": "fun"
+ },
+ {
+  "id": "astronaut",
+  "name": "Astronaut",
+  "category": "characters"
+ },
+ {
+  "id": "ninja",
+  "name": "Ninja",
+  "category": "characters"
+ },
+ {
+  "id": "superhero",
+  "name": "Superhero",
+  "category": "characters"
+ },
+ {
+  "id": "wizard",
+  "name": "Wizard",
+  "category": "characters"
+ },
+ {
+  "id": "detective",
+  "name": "Detective",
+  "category": "characters"
+ },
+ {
+  "id": "robot",
+  "name": "Robot",
+  "category": "characters"
+ },
+ {
+  "id": "alien",
+  "name": "Alien",
+  "category": "characters"
+ },
+ {
+  "id": "prince",
+  "name": "Prince",
+  "category": "characters"
+ },
+ {
+  "id": "princess",
+  "name": "Princess",
+  "category": "characters"
+ },
+ {
+  "id": "genie",
+  "name": "Genie",
+  "category": "characters"
+ },
+ {
+  "id": "mermaid",
+  "name": "Mermaid",
+  "category": "characters"
+ },
+ {
+  "id": "elf",
+  "name": "Elf",
+  "category": "characters"
+ },
+ {
+  "id": "cowboy",
+  "name": "Cowboy",
+  "category": "characters"
+ },
+ {
+  "id": "ghost",
+  "name": "Friendly ghost",
+  "category": "characters"
+ },
+ {
+  "id": "dragon",
+  "name": "Dragon",
+  "category": "characters"
+ },
+ {
+  "id": "fairy",
+  "name": "Fairy",
+  "category": "characters"
+ }
+]

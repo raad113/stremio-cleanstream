@@ -94,6 +94,9 @@ folders in `/etc/cleanstream-maintain.conf`, prune, reboot if needed.
   `finishedTitles`); the rows leave listed films out (their marks still apply
   when played). Editors end it from the poster menu: `PUT /api/editor/editing/:id
   { editing }`, list `GET /api/editor/editing`. Shows by show id.
+- `public/avatars/` + `GET /api/avatars`: Nuvio Clean's own profile pictures (60
+  Fluent Emoji 3D webp files, MIT, see NOTICE.md; animals, cinema, fun, characters),
+  served at `/avatars/<id>.webp`. The app adds them to Nuvio's avatar catalog.
 - `src/admin/adminPage.js`: the admin page (`/admin`): unconfirmed skips,
   editors, Recent decisions (Undo), Possible scenes to check (hints), Find a
   film (confirm/unconfirm/reject, category, remove fingerprint, timing

@@ -168,6 +168,17 @@ app.get('/', (req, res) => {
 });
 
 // Mount API routes
+// Nuvio Clean's own profile pictures (Fluent Emoji 3D, MIT; public/avatars/NOTICE.md)
+const AVATAR_DIR = require('path').join(__dirname, '..', 'public', 'avatars');
+const AVATAR_COLORS = { animals: '#F2B544', cinema: '#2FB8B1', fun: '#6F8CF5', characters: '#B57BE8' };
+app.use('/avatars', express.static(AVATAR_DIR, { maxAge: '30d', index: false }));
+app.get('/api/avatars', (req, res) => {
+  let list = [];
+  try { list = JSON.parse(require('fs').readFileSync(require('path').join(AVATAR_DIR, 'avatars.json'), 'utf8')); } catch (e) { /* none */ }
+  res.set('Cache-Control', 'public, max-age=3600');
+  res.json({ avatars: list.map(a => ({ ...a, image: `/avatars/${a.id}.webp`, bgColor: AVATAR_COLORS[a.category] || '#2FB8B1' })) });
+});
+
 app.use('/api', apiRoutes);
 
 // Serve a simple configuration page
