@@ -60,9 +60,11 @@ folders in `/etc/cleanstream-maintain.conf`, prune, reboot if needed.
   Skips" / TV shows list only titles with at least one confirmed scene (a title
   with only unconfirmed ones would play unfiltered). "Marked, not confirmed
   yet" (`cleanstream-marked`) lists films with viewers' unconfirmed marks (not
-  imported data), newest change first, without the CleanStream band. "Not confirmed
-  yet" (`cleanstream-unconfirmed`) lists films none of whose scenes is
-  confirmed (imported or marked), newest change first, also without the band.
+  imported data), newest change first, without the CleanStream band. "Imported, not
+  checked yet" (`cleanstream-unconfirmed`) lists films none of whose scenes is
+  confirmed and with no viewer's mark waiting (those are only in the Marked row,
+  now named "Marked by viewers, waiting for a check"), newest change first, also
+  without the band. Renamed folders keep their old ids (`folder(..., idTitle)`).
 - Row posters are plain metahub addresses (the app draws its own shield and
   tags); the badged `/poster/` images are only given with `BADGED_POSTERS=1`
   (drawing hundreds of them per home screen made cards stay blank).
