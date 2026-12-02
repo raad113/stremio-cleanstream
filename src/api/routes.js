@@ -495,6 +495,7 @@ router.get('/badges', async (req, res) => {
     .filter(id => /^(tt\d{1,10}|tmdb:(movie|tv):\d{1,10})$/.test(id))
     .slice(0, 40);
   try {
+    const editingNow = await editing.editingIds(db).catch(() => new Set());
     const entries = await Promise.all(keys.map(async key => {
       let imdbId = key;
       let isShow = req.query.shows && String(req.query.shows).split(',').includes(key);
@@ -526,6 +527,12 @@ router.get('/badges', async (req, res) => {
         approved += episodes.approved;
         pending += episodes.pending;
       }
+      // A film an editor is still marking isn't shown as clean (no green shield) until
+      // finished: its scenes count as unconfirmed (outlined shield)
+      if (approved > 0 && editingNow.has(String(imdbId).split(':')[0])) {
+        pending += approved;
+        approved = 0;
+      }
       return [key, {
         imdbId,
         clean: approved > 0,
@@ -536,7 +543,8 @@ router.get('/badges', async (req, res) => {
         upcoming: upcoming || null,
       }];
     }));
-    res.set('Cache-Control', 'public, max-age=3600');
+    // Short: editors' choices (finished / still marking) should show soon
+    res.set('Cache-Control', 'public, max-age=300');
     res.json(Object.fromEntries(entries));
   } catch (err) {
     res.status(500).json({ error: 'Failed to load badges' });

@@ -169,7 +169,8 @@ async function catalogHandlerInner({ type, id, extra }) {
 
     // Viewers marked scenes in these films, but nobody has confirmed them yet
     if (id === 'cleanstream-marked') {
-      const titles = await db.listMarkedTitles({ limit: PAGE_SIZE, offset: skip, type: 'movie' });
+      // Films an editor is still marking are left out of every row until finished
+      const titles = editing.withoutEditing(await db.listMarkedTitles({ limit: PAGE_SIZE, offset: skip, type: 'movie' }), await editing.editingIds(db));
       return {
         metas: titles.map(t => ({
           id: t.imdbId,
@@ -189,7 +190,7 @@ async function catalogHandlerInner({ type, id, extra }) {
 
     // Films none of whose scenes is confirmed yet (imported, or marked by viewers)
     if (id === 'cleanstream-unconfirmed') {
-      const titles = await db.listUnconfirmedTitles({ limit: PAGE_SIZE, offset: skip, type: 'movie' });
+      const titles = editing.withoutEditing(await db.listUnconfirmedTitles({ limit: PAGE_SIZE, offset: skip, type: 'movie' }), await editing.editingIds(db));
       return {
         metas: titles.map(t => ({
           id: t.imdbId,
