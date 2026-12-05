@@ -99,6 +99,10 @@ folders in `/etc/cleanstream-maintain.conf`, prune, reboot if needed.
   Editors can also keep any title out of every row for good, even when clean
   (`blockedTitles`, `PUT /api/editor/blocked/:id { blocked }`, logged; its scenes
   still play skipped). Rows use `hiddenFromRows` (still marking + blocked).
+- `src/community/copies.js` + `GET /api/copies/:id`: the copies (file name and size, no
+  links) scenes were marked or confirmed on, sent by the app with marks and votes; the
+  app's "Best for this TV" puts the matching stream first. `GET /api/speed`: 3 MB of
+  random bytes the app times to judge its internet speed (30 an hour per connection).
 - `public/avatars/` + `GET /api/avatars`: Nuvio Clean's own profile pictures (60
   Fluent Emoji 3D webp files, MIT, see NOTICE.md; animals, cinema, fun, characters),
   served at `/avatars/<id>.webp`. The app adds them to Nuvio's avatar catalog.

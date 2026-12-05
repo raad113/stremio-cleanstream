@@ -9,6 +9,7 @@ const db = require('../database');
 const cache = require('../cache');
 const { generateSkips, generatePendingSkips, generateSkipVTT, generateSkipJSON } = require('../utils/skipGenerator');
 const trust = require('../community/trust');
+const copies = require('../community/copies');
 const { getDigitalRelease, getMovieUpcoming, getShowUpcoming, imdbIdForTmdb, imdbIdForTmdbShow } = require('../utils/digitalRelease');
 const { parseMCF, generateMCF, mcfToDBSegments, dbToMCFSegments } = require('../utils/mcf');
 
@@ -466,6 +467,32 @@ async function sendSkipJSON(req, res) {
 router.get('/skips/:imdbId', sendSkipJSON);
 
 /** GET /api/refs/:refId: a timing fingerprint (cue times only). Never changes once saved. */
+/**
+ * GET /api/copies/:imdbId: the copies (files) this title's scenes were marked or
+ * confirmed on, the most used first (src/community/copies.js). The app puts the
+ * matching stream first as "Best for this TV".
+ */
+router.get('/copies/:imdbId', async (req, res) => {
+  try {
+    res.set('Cache-Control', 'public, max-age=300');
+    res.json({ copies: await copies.listCopies(db, req.params.imdbId) });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load copies' });
+  }
+});
+
+/**
+ * GET /api/speed: about 3 MB of random bytes. The app times the download to guess
+ * whether this TV's internet can play a big 4K file (cached on the TV for 30 min).
+ */
+const speedLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 30 });
+let speedBytes = null;
+router.get('/speed', speedLimiter, (req, res) => {
+  if (!speedBytes) speedBytes = require('crypto').randomBytes(3 * 1024 * 1024);
+  res.set('Cache-Control', 'no-store');
+  res.type('application/octet-stream').send(speedBytes);
+});
+
 router.get('/refs/:refId', async (req, res) => {
   const { refId } = req.params;
   if (!/^[0-9a-f]{16}$/.test(refId)) return res.status(400).json({ error: 'Invalid reference id' });
@@ -645,6 +672,8 @@ router.post('/contribute/:imdbId', contributeLimiter, express.json({ limit: '400
     if (editor && saved) await logDecision(imdbId, { ...candidate, id: saved.id }, 'new', status, `editor:${editor.name}`);
     // An editor's first mark: the film stays out of the rows until the editor finishes it
     if (editor && saved) await editing.noteEditorMark(db, imdbId, editor.name).catch(() => {});
+    // The copy (file) it was marked on, for the app's "Best for this TV" tag
+    if (saved && req.body.copy) await copies.noteCopy(db, imdbId, req.body.copy, !!editor).catch(() => {});
 
     // A matching mark from another viewer confirms both
     for (const other of corroborates) {
@@ -797,6 +826,7 @@ router.post('/vote/:imdbId/:segmentId', voteLimiter, express.json({ limit: '400k
           await db.setSegmentRef(imdbId, segmentId, timing.refId, timing.ref.durationMs, placedTimes(req.body.placed, target));
         }
       }
+      if (vote === 'up' && req.body.copy) await copies.noteCopy(db, imdbId, req.body.copy, true).catch(() => {});
       await cache.invalidateTitle?.(imdbId);
       return res.json({ message: `Editor decision: ${decided}`, status: decided });
     }
@@ -833,6 +863,8 @@ router.post('/vote/:imdbId/:segmentId', voteLimiter, express.json({ limit: '400k
         }
       }
     }
+
+    if (vote === 'up' && req.body.copy) await copies.noteCopy(db, imdbId, req.body.copy, false).catch(() => {});
 
     // Votes can confirm a pending skip or hide a wrong one
     const after = await db.getFilters(imdbId);
